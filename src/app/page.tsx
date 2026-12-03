@@ -1,69 +1,231 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useEffect, useRef, useState } from "react";
+import SettingsPanel from "@/components/SettingsPanel";
+import PrivateChannelFeed from "@/components/PrivateChannelFeed";
+import { GenerationEntry, GenerationSettings } from "@/lib/legacy-types";
+import {
+  AVAILABLE_MODELS,
+  DEFAULT_SETTINGS,
+  INITIAL_HISTORY,
+  createArtworkDataUrl,
+} from "@/lib/mock-data";
+
+const STORAGE_KEY_HISTORY = "seaart_legacy_history_v1";
+const STORAGE_KEY_STAMINA = "seaart_legacy_stamina_v1";
+
+function formatDateLabels(d: Date) {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return {
+    dateLabel: `${yyyy}-${mm}-${dd}`,
+    timestampLabel: `${yyyy}/${mm}/${dd} ${hh}:${min}:${ss}`,
+  };
+}
+
+export default function SeaArtLegacyPage() {
+  const [settings, setSettings] = useState<GenerationSettings>(DEFAULT_SETTINGS);
+  const [history, setHistory] = useState<GenerationEntry[]>(INITIAL_HISTORY);
+  const [stamina, setStamina] = useState<number>(180);
+  const [mobileView, setMobileView] = useState<"settings" | "channel">("settings");
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const feedRef = useRef<HTMLDivElement | null>(null);
+
+  // Load persisted history & stamina on mount
+  useEffect(() => {
+    try {
+      const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+      if (savedHistory) {
+        const parsed = JSON.parse(savedHistory);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setHistory(parsed);
+        }
+      }
+      const savedStamina = localStorage.getItem(STORAGE_KEY_STAMINA);
+      if (savedStamina) {
+        const n = Number(savedStamina);
+        if (!Number.isNaN(n)) setStamina(n);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Persist history & stamina
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+    } catch {
+      // ignore
+    }
+  }, [history]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_STAMINA, String(stamina));
+    } catch {
+      // ignore
+    }
+  }, [stamina]);
+
+  const scrollFeedToBottom = () => {
+    requestAnimationFrame(() => {
+      if (feedRef.current) {
+        feedRef.current.scrollTo({
+          top: feedRef.current.scrollHeight,
+          behavior: "smooth",
+        });
+      }
+    });
+  };
+
+  const handleGenerate = () => {
+    if (!settings.prompt.trim() || isGenerating) return;
+
+    const cost = settings.freeCreation
+      ? 0
+      : settings.quantity * (settings.refiner ? 12 : 9);
+
+    if (stamina < cost) {
+      alert("Not enough stamina! Enable Free Creation or wait for recharge.");
+      return;
+    }
+
+    const now = new Date();
+    const { dateLabel, timestampLabel } = formatDateLabels(now);
+    const modelMeta = AVAILABLE_MODELS.find((m) => m.name === settings.model);
+    const modeTag =
+      settings.mode === "Text to Image"
+        ? "Txt2Img"
+        : settings.mode === "Image to Image"
+        ? "Img2Img"
+        : "ControlNet";
+
+    const newId = `gen-${Date.now()}`;
+    const pendingEntry: GenerationEntry = {
+      id: newId,
+      createdAt: now.toISOString(),
+      dateLabel,
+      timestampLabel,
+      modeTag,
+      modelTag: modelMeta?.tag ?? settings.tab,
+      modelName: settings.model,
+      prompt: settings.prompt.trim(),
+      negativePrompt: settings.negativePrompt,
+      width: settings.width,
+      height: settings.height,
+      steps: settings.steps,
+      cfgScale: settings.cfgScale,
+      sampler: settings.sampler,
+      status: "generating",
+      images: [],
+    };
+
+    setStamina((s) => Math.max(0, s - cost));
+    setHistory((prev) => [...prev, pendingEntry]);
+    setIsGenerating(true);
+    setMobileView("channel");
+    scrollFeedToBottom();
+
+    // Simulate generation completion
+    setTimeout(() => {
+      const baseSeed =
+        settings.seed !== "-1" && !Number.isNaN(Number(settings.seed))
+          ? Number(settings.seed)
+          : Math.floor(100000 + Math.random() * 899999);
+
+      const generatedImages = Array.from({ length: settings.quantity }).map(
+        (_, idx) => {
+          const imgSeed = baseSeed + idx;
+          return {
+            id: `${newId}-img-${idx}`,
+            url: createArtworkDataUrl(
+              settings.prompt.trim(),
+              settings.width,
+              settings.height,
+              imgSeed,
+              idx + (imgSeed % 5)
+            ),
+            width: settings.width,
+            height: settings.height,
+            seed: imgSeed,
+          };
+        }
+      );
+
+      setHistory((prev) =>
+        prev.map((item) =>
+          item.id === newId
+            ? { ...item, status: "completed", images: generatedImages }
+            : item
+        )
+      );
+      setIsGenerating(false);
+      scrollFeedToBottom();
+    }, 1200);
+  };
+
+  const handleReuseEntry = (entry: GenerationEntry) => {
+    setSettings((prev) => ({
+      ...prev,
+      prompt: entry.prompt,
+      negativePrompt: entry.negativePrompt ?? prev.negativePrompt,
+      model: entry.modelName,
+      width: entry.width,
+      height: entry.height,
+      steps: entry.steps,
+      cfgScale: entry.cfgScale,
+      sampler: entry.sampler,
+      sizePreset: "Customization",
+    }));
+    setMobileView("settings");
+  };
+
+  const handleDeleteEntry = (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="h-dvh w-full bg-[#0b0d14] flex overflow-hidden">
+      {/* Left Pane: Text to Image Settings (Full screen on mobile when active, fixed 430px on desktop) */}
+      <div
+        className={`${
+          mobileView === "settings" ? "flex" : "hidden"
+        } lg:flex flex-col w-full lg:w-[430px] xl:w-[460px] shrink-0 h-full border-r border-white/10`}
+      >
+        <SettingsPanel
+          settings={settings}
+          onChange={setSettings}
+          onGenerate={handleGenerate}
+          onReset={() => setSettings(DEFAULT_SETTINGS)}
+          onOpenHistory={() => {
+            setMobileView("channel");
+            scrollFeedToBottom();
+          }}
+          stamina={stamina}
+          isGenerating={isGenerating}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+
+      {/* Right Pane: Private Channel Feed (Full screen on mobile when active, flex-1 on desktop) */}
+      <div
+        className={`${
+          mobileView === "channel" ? "flex" : "hidden"
+        } lg:flex flex-col flex-1 min-w-0 h-full`}
+      >
+        <PrivateChannelFeed
+          entries={history}
+          onBackToSettings={() => setMobileView("settings")}
+          onReuseEntry={handleReuseEntry}
+          onDeleteEntry={handleDeleteEntry}
+          feedRef={feedRef}
+        />
+      </div>
+    </main>
   );
 }

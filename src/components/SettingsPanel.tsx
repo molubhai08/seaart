@@ -1,0 +1,689 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
+  Dices,
+  Box,
+  Settings,
+  SlidersHorizontal,
+  Plus,
+  X,
+  History,
+  RotateCcw,
+  Zap,
+  Check,
+} from "lucide-react";
+import {
+  GenerationMode,
+  GenerationSettings,
+  ImageSizePreset,
+  StudioTab,
+} from "@/lib/legacy-types";
+import {
+  AVAILABLE_LORAS,
+  AVAILABLE_MODELS,
+  RANDOM_PROMPTS,
+  SAMPLERS,
+  SIZE_PRESETS,
+} from "@/lib/mock-data";
+
+interface SettingsPanelProps {
+  settings: GenerationSettings;
+  onChange: (next: GenerationSettings) => void;
+  onGenerate: () => void;
+  onReset: () => void;
+  onOpenHistory: () => void;
+  stamina: number;
+  isGenerating: boolean;
+}
+
+const TABS: { id: StudioTab; hot?: boolean }[] = [
+  { id: "Default" },
+  { id: "SDXL" },
+  { id: "Video Generation" },
+  { id: "Studio", hot: true },
+];
+
+const MODES: GenerationMode[] = ["Text to Image", "Image to Image", "ControlNet"];
+
+export default function SettingsPanel({
+  settings,
+  onChange,
+  onGenerate,
+  onReset,
+  onOpenHistory,
+  stamina,
+  isGenerating,
+}: SettingsPanelProps) {
+  const [generalOpen, setGeneralOpen] = useState(true);
+  const [basicOpen, setBasicOpen] = useState(true);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [loraPickerOpen, setLoraPickerOpen] = useState(false);
+  const [randomIdx, setRandomIdx] = useState(0);
+
+  const staminaCost = settings.freeCreation
+    ? 0
+    : settings.quantity * (settings.refiner ? 12 : 9);
+
+  const handleRandomPrompt = () => {
+    const nextIdx = (randomIdx + 1) % RANDOM_PROMPTS.length;
+    setRandomIdx(nextIdx);
+    onChange({ ...settings, prompt: RANDOM_PROMPTS[nextIdx] });
+  };
+
+  const handleSizePresetChange = (preset: ImageSizePreset) => {
+    if (preset === "Customization") {
+      onChange({ ...settings, sizePreset: preset });
+      return;
+    }
+    const dims = SIZE_PRESETS[preset];
+    if (dims) {
+      onChange({
+        ...settings,
+        sizePreset: preset,
+        width: dims.width,
+        height: dims.height,
+      });
+    }
+  };
+
+  const toggleLora = (id: string, name: string) => {
+    const exists = settings.loras.some((l) => l.id === id);
+    if (exists) {
+      onChange({
+        ...settings,
+        loras: settings.loras.filter((l) => l.id !== id),
+      });
+    } else {
+      onChange({
+        ...settings,
+        loras: [...settings.loras, { id, name, weight: 0.8 }],
+      });
+    }
+  };
+
+  const widthPct = ((settings.width - 512) / (1536 - 512)) * 100;
+  const heightPct = ((settings.height - 512) / (1536 - 512)) * 100;
+
+  return (
+    <div className="flex flex-col h-full bg-[#0b0d14] text-slate-100 select-none">
+      {/* Top Header */}
+      <header className="relative flex items-center justify-between px-4 h-12 shrink-0 border-b border-white/5 bg-[#0b0d14]">
+        <button
+          type="button"
+          onClick={onOpenHistory}
+          title="View Private Channel"
+          className="p-1.5 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+
+        {/* Centered Mode Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setModeMenuOpen((v) => !v)}
+            className="flex items-center gap-1.5 text-[15px] font-semibold text-white hover:text-cyan-300 transition"
+          >
+            <span>{settings.mode}</span>
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          </button>
+
+          {modeMenuOpen && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-9 z-40 w-48 rounded-xl bg-[#161b29] border border-white/10 shadow-2xl py-1.5">
+              {MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    onChange({ ...settings, mode: m });
+                    setModeMenuOpen(false);
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-white/5 text-slate-200"
+                >
+                  <span>{m}</span>
+                  {settings.mode === m && (
+                    <Check className="w-4 h-4 text-cyan-400" />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Stamina Pill */}
+        <div className="flex items-center gap-1 text-xs font-medium text-cyan-300 bg-[#131929] border border-cyan-500/20 px-2.5 py-1 rounded-full">
+          <Zap className="w-3.5 h-3.5 fill-cyan-400 text-cyan-400" />
+          <span>{stamina}</span>
+        </div>
+      </header>
+
+      {/* Mode Sub-tabs */}
+      <div className="flex items-center gap-5 px-4 border-b border-white/5 overflow-x-auto shrink-0 bg-[#0b0d14]">
+        {TABS.map((t) => {
+          const active = settings.tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onChange({ ...settings, tab: t.id })}
+              className={`relative py-2.5 text-[13px] font-medium whitespace-nowrap transition ${
+                active ? "text-white font-semibold" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <span>{t.id}</span>
+              {t.hot && (
+                <span className="ml-1 -top-1.5 relative inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-gradient-to-r from-rose-500 to-orange-500 text-white uppercase">
+                  hot
+                </span>
+              )}
+              {active && (
+                <span className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-cyan-400" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scrollable Settings Body */}
+      <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+        {/* Random Prompt Dice Pill */}
+        <button
+          type="button"
+          onClick={handleRandomPrompt}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#0d2124] border border-[#1d6f63] hover:border-emerald-400/70 transition text-left group"
+        >
+          <Dices className="w-4 h-4 text-emerald-400 shrink-0 group-hover:rotate-12 transition-transform" />
+          <span className="text-xs text-emerald-300/90 truncate">
+            {RANDOM_PROMPTS[randomIdx]}
+          </span>
+        </button>
+
+        {/* Prompt Textarea Box */}
+        <div className="relative rounded-xl bg-[#161a27] border border-white/10 focus-within:border-cyan-500/50 transition p-3 pb-7">
+          <textarea
+            value={settings.prompt}
+            maxLength={2000}
+            onChange={(e) => onChange({ ...settings, prompt: e.target.value })}
+            placeholder="Describe what you want to create..."
+            rows={4}
+            className="w-full bg-transparent text-[13.5px] leading-relaxed text-slate-100 placeholder:text-slate-500 resize-none focus:outline-none select-text"
+          />
+          <div className="absolute right-3 bottom-2 text-[11px] text-slate-400 font-mono">
+            {settings.prompt.length}/2000
+          </div>
+        </div>
+
+        {/* General Settings Card */}
+        <section className="rounded-xl bg-[#131724] border border-white/5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setGeneralOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3.5 py-3 hover:bg-white/[0.02] transition"
+          >
+            <div className="flex items-center gap-2">
+              <Box className="w-4 h-4 text-purple-400" />
+              <span className="text-[13.5px] font-semibold text-purple-400">
+                General Settings
+              </span>
+            </div>
+            <Settings className="w-4 h-4 text-slate-500" />
+          </button>
+
+          {generalOpen && (
+            <div className="px-3 pb-3 space-y-2">
+              {/* Free Creation VIP */}
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] text-slate-200">Free Creation</span>
+                  <span className="text-[10px] font-extrabold italic px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-300 to-yellow-500 text-slate-950 leading-none">
+                    VIP
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.freeCreation}
+                  onClick={() =>
+                    onChange({ ...settings, freeCreation: !settings.freeCreation })
+                  }
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors ${
+                    settings.freeCreation ? "bg-cyan-500" : "bg-slate-600/80"
+                  }`}
+                >
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      settings.freeCreation ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Model Selector */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setModelPickerOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032] hover:bg-[#21273d] transition"
+                >
+                  <span className="text-[13px] text-slate-200">Model</span>
+                  <div className="flex items-center gap-1.5 text-[13px] text-slate-300">
+                    <span>{settings.model}</span>
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+
+                {modelPickerOpen && (
+                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 space-y-1">
+                    {AVAILABLE_MODELS.map((m) => (
+                      <button
+                        key={m.name}
+                        type="button"
+                        onClick={() => {
+                          onChange({ ...settings, model: m.name });
+                          setModelPickerOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-left transition ${
+                          settings.model === m.name
+                            ? "bg-blue-600/25 border border-blue-500/40"
+                            : "hover:bg-white/5"
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-semibold text-white">
+                            {m.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400">{m.desc}</div>
+                        </div>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-300 font-medium">
+                          {m.tag}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* LoRA */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setLoraPickerOpen((v) => !v)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032] hover:bg-[#21273d] transition"
+                >
+                  <span className="text-[13px] text-slate-200">LoRA</span>
+                  <div className="flex items-center gap-2">
+                    {settings.loras.length > 0 && (
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">
+                        {settings.loras.length} active
+                      </span>
+                    )}
+                    <Plus className="w-4 h-4 text-slate-400" />
+                  </div>
+                </button>
+
+                {settings.loras.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2 px-1">
+                    {settings.loras.map((l) => (
+                      <span
+                        key={l.id}
+                        className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-200"
+                      >
+                        {l.name}
+                        <button
+                          type="button"
+                          onClick={() => toggleLora(l.id, l.name)}
+                          className="hover:text-white"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {loraPickerOpen && (
+                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 grid grid-cols-1 gap-1">
+                    {AVAILABLE_LORAS.map((lora) => {
+                      const active = settings.loras.some((l) => l.id === lora.id);
+                      return (
+                        <button
+                          key={lora.id}
+                          type="button"
+                          onClick={() => toggleLora(lora.id, lora.name)}
+                          className={`flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition ${
+                            active
+                              ? "bg-purple-600/25 text-purple-200"
+                              : "text-slate-300 hover:bg-white/5"
+                          }`}
+                        >
+                          <span>{lora.name}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-purple-400" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Refiner */}
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032]">
+                <span className="text-[13px] text-slate-200">Refiner</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.refiner}
+                  onClick={() =>
+                    onChange({ ...settings, refiner: !settings.refiner })
+                  }
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors ${
+                    settings.refiner ? "bg-cyan-500" : "bg-slate-600/80"
+                  }`}
+                >
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      settings.refiner ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Basic Settings Card */}
+        <section className="rounded-xl bg-[#131724] border border-white/5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setBasicOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3.5 py-3 hover:bg-white/[0.02] transition"
+          >
+            <div className="flex items-center gap-2">
+              <Settings className="w-4 h-4 text-blue-500" />
+              <span className="text-[13.5px] font-semibold text-blue-500">
+                Basic Settings
+              </span>
+            </div>
+            {basicOpen ? (
+              <ChevronUp className="w-4 h-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-400" />
+            )}
+          </button>
+
+          {basicOpen && (
+            <div className="px-3 pb-3 space-y-2">
+              {/* Image Quantity */}
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032]">
+                <span className="text-[13px] text-slate-200">Image Quantity</span>
+                <select
+                  value={settings.quantity}
+                  onChange={(e) =>
+                    onChange({ ...settings, quantity: Number(e.target.value) })
+                  }
+                  className="bg-transparent text-[13px] text-slate-200 focus:outline-none cursor-pointer"
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n} className="bg-[#161b29] text-white">
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Image Size */}
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032]">
+                <span className="text-[13px] text-slate-200">Image Size</span>
+                <select
+                  value={settings.sizePreset}
+                  onChange={(e) =>
+                    handleSizePresetChange(e.target.value as ImageSizePreset)
+                  }
+                  className="bg-transparent text-[13px] text-slate-300 focus:outline-none cursor-pointer text-right"
+                >
+                  <option value="Customization" className="bg-[#161b29]">
+                    Customization
+                  </option>
+                  <option value="Portrait 2:3" className="bg-[#161b29]">
+                    Portrait 2:3
+                  </option>
+                  <option value="Square 1:1" className="bg-[#161b29]">
+                    Square 1:1
+                  </option>
+                  <option value="Vertical 9:16" className="bg-[#161b29]">
+                    Vertical 9:16
+                  </option>
+                  <option value="Landscape 16:9" className="bg-[#161b29]">
+                    Landscape 16:9
+                  </option>
+                </select>
+              </div>
+
+              {/* Width Slider */}
+              <div className="px-3 py-2.5 rounded-lg bg-[#1b2032] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] text-slate-200">Width</span>
+                  <input
+                    type="number"
+                    min={512}
+                    max={1536}
+                    step={8}
+                    value={settings.width}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        sizePreset: "Customization",
+                        width: Math.min(1536, Math.max(512, Number(e.target.value) || 512)),
+                      })
+                    }
+                    className="w-24 text-center py-1 rounded bg-[#141826] border border-white/10 text-[13px] text-slate-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={512}
+                  max={1536}
+                  step={8}
+                  value={settings.width}
+                  onChange={(e) =>
+                    onChange({
+                      ...settings,
+                      sizePreset: "Customization",
+                      width: Number(e.target.value),
+                    })
+                  }
+                  style={{
+                    background: `linear-gradient(to right, #3b82f6 ${widthPct}%, #2b3348 ${widthPct}%)`,
+                  }}
+                  className="w-full seaart-slider"
+                />
+              </div>
+
+              {/* Height Slider */}
+              <div className="px-3 py-2.5 rounded-lg bg-[#1b2032] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] text-slate-200">Height</span>
+                  <input
+                    type="number"
+                    min={512}
+                    max={1536}
+                    step={8}
+                    value={settings.height}
+                    onChange={(e) =>
+                      onChange({
+                        ...settings,
+                        sizePreset: "Customization",
+                        height: Math.min(1536, Math.max(512, Number(e.target.value) || 512)),
+                      })
+                    }
+                    className="w-24 text-center py-1 rounded bg-[#141826] border border-white/10 text-[13px] text-slate-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={512}
+                  max={1536}
+                  step={8}
+                  value={settings.height}
+                  onChange={(e) =>
+                    onChange({
+                      ...settings,
+                      sizePreset: "Customization",
+                      height: Number(e.target.value),
+                    })
+                  }
+                  style={{
+                    background: `linear-gradient(to right, #3b82f6 ${heightPct}%, #2b3348 ${heightPct}%)`,
+                  }}
+                  className="w-full seaart-slider"
+                />
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Advanced Config Card */}
+        <section className="rounded-xl bg-[#131724] border border-white/5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3.5 py-3 hover:bg-white/[0.02] transition"
+          >
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-emerald-500" />
+              <span className="text-[13.5px] font-semibold text-emerald-500">
+                Advanced Config
+              </span>
+            </div>
+            {advancedOpen ? (
+              <ChevronUp className="w-4 h-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-400" />
+            )}
+          </button>
+
+          {advancedOpen && (
+            <div className="px-3 pb-3 space-y-2.5">
+              {/* Negative Prompt */}
+              <div className="p-2.5 rounded-lg bg-[#1b2032]">
+                <div className="text-xs text-slate-400 mb-1.5">Negative Prompt</div>
+                <textarea
+                  value={settings.negativePrompt}
+                  onChange={(e) =>
+                    onChange({ ...settings, negativePrompt: e.target.value })
+                  }
+                  rows={2}
+                  className="w-full bg-[#141826] rounded p-2 text-xs text-slate-200 border border-white/5 focus:outline-none focus:border-emerald-500/50 resize-none select-text"
+                />
+              </div>
+
+              {/* Sampling Method */}
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#1b2032]">
+                <span className="text-[13px] text-slate-200">Sampling Method</span>
+                <select
+                  value={settings.sampler}
+                  onChange={(e) =>
+                    onChange({ ...settings, sampler: e.target.value })
+                  }
+                  className="bg-transparent text-[13px] text-slate-300 focus:outline-none cursor-pointer text-right"
+                >
+                  {SAMPLERS.map((s) => (
+                    <option key={s} value={s} className="bg-[#161b29]">
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Steps & CFG */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="px-3 py-2 rounded-lg bg-[#1b2032]">
+                  <div className="flex justify-between text-xs text-slate-300 mb-1">
+                    <span>Steps</span>
+                    <span className="font-mono">{settings.steps}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={50}
+                    value={settings.steps}
+                    onChange={(e) =>
+                      onChange({ ...settings, steps: Number(e.target.value) })
+                    }
+                    className="w-full accent-emerald-500"
+                  />
+                </div>
+                <div className="px-3 py-2 rounded-lg bg-[#1b2032]">
+                  <div className="flex justify-between text-xs text-slate-300 mb-1">
+                    <span>CFG Scale</span>
+                    <span className="font-mono">{settings.cfgScale}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={15}
+                    step={0.5}
+                    value={settings.cfgScale}
+                    onChange={(e) =>
+                      onChange({ ...settings, cfgScale: Number(e.target.value) })
+                    }
+                    className="w-full accent-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {/* Seed */}
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#1b2032]">
+                <span className="text-[13px] text-slate-200">Seed</span>
+                <input
+                  type="text"
+                  value={settings.seed}
+                  onChange={(e) => onChange({ ...settings, seed: e.target.value })}
+                  className="w-28 text-right py-1 px-2 rounded bg-[#141826] border border-white/10 text-xs font-mono text-slate-200 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Sticky Bottom Action Bar */}
+      <footer className="px-3.5 py-2.5 border-t border-white/5 bg-[#0b0d14] flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenHistory}
+          title="Open Private Channel (History)"
+          className="w-11 h-11 rounded-xl bg-[#1e2334] hover:bg-[#272d42] border border-white/5 flex items-center justify-center text-slate-300 hover:text-white transition shrink-0"
+        >
+          <History className="w-5 h-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onReset}
+          title="Reset Settings"
+          className="w-11 h-11 rounded-xl bg-[#1e2334] hover:bg-[#272d42] border border-white/5 flex items-center justify-center text-slate-300 hover:text-white transition shrink-0"
+        >
+          <RotateCcw className="w-4.5 h-4.5" />
+        </button>
+
+        <button
+          type="button"
+          disabled={isGenerating || !settings.prompt.trim()}
+          onClick={onGenerate}
+          className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#3888f7] via-[#1ea8f7] to-[#1ed4ea] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[15px] flex items-center justify-center gap-1.5 shadow-lg shadow-cyan-500/20 transition cursor-pointer"
+        >
+          <span>{isGenerating ? "Generating..." : "Generate"}</span>
+          <Zap className="w-4 h-4 fill-white" />
+          <span className="text-sm font-bold">{staminaCost}</span>
+        </button>
+      </footer>
+    </div>
+  );
+}
