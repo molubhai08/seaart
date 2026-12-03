@@ -70,7 +70,7 @@ export default function PrivateChannelFeed({
   const handleDownload = (img: GeneratedImage) => {
     const a = document.createElement("a");
     a.href = img.url;
-    a.download = `seaart-legacy-${img.seed}.svg`;
+    a.download = `seaart-legacy-${img.seed}.jpg`;
     a.click();
   };
 
@@ -295,13 +295,16 @@ export default function PrivateChannelFeed({
                         {entry.images.map((img) => (
                           <div
                             key={img.id}
+                            style={{
+                              aspectRatio: `${img.width} / ${img.height}`,
+                            }}
                             className="group relative rounded-xl overflow-hidden bg-[#161b29] border border-white/10"
                           >
                             <img
                               src={img.url}
                               alt={entry.prompt}
                               onClick={() => setLightboxImg(img)}
-                              className="w-full h-auto block cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
+                              className="w-full h-full object-cover block cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
                             />
                             <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between">
                               <span className="text-[10px] font-mono text-slate-300">

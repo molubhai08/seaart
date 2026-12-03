@@ -9,10 +9,10 @@ import {
   AVAILABLE_MODELS,
   DEFAULT_SETTINGS,
   INITIAL_HISTORY,
-  createArtworkDataUrl,
+  pickGeneratedImageUrl,
 } from "@/lib/mock-data";
 
-const STORAGE_KEY_HISTORY = "seaart_legacy_history_v1";
+const STORAGE_KEY_HISTORY = "seaart_legacy_history_v2";
 const STORAGE_KEY_STAMINA = "seaart_legacy_stamina_v1";
 
 function formatDateLabels(d: Date) {
@@ -151,13 +151,7 @@ function LegacyStudioInner() {
           const imgSeed = baseSeed + idx;
           return {
             id: `${newId}-img-${idx}`,
-            url: createArtworkDataUrl(
-              settings.prompt.trim(),
-              settings.width,
-              settings.height,
-              imgSeed,
-              idx + (imgSeed % 5)
-            ),
+            url: pickGeneratedImageUrl(imgSeed),
             width: settings.width,
             height: settings.height,
             seed: imgSeed,

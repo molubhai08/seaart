@@ -388,33 +388,45 @@ export default function SeaArtHomePage() {
               key={m.id}
               type="button"
               onClick={() => goToCreate(undefined, m.name)}
-              className={`snap-start shrink-0 w-44 sm:w-52 rounded-2xl bg-gradient-to-br ${m.gradient} border border-white/10 hover:border-violet-400/60 p-3.5 text-left transition group`}
+              className="snap-start shrink-0 w-48 sm:w-56 h-36 relative rounded-2xl overflow-hidden border border-white/10 hover:border-violet-400/70 text-left transition group bg-[#181920]"
             >
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/40 backdrop-blur text-slate-200 border border-white/10">
-                  {m.type}
-                </span>
-                {m.badge && (
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                      m.badge === "HOT"
-                        ? "bg-rose-500 text-white"
-                        : "bg-emerald-400 text-slate-950"
-                    }`}
-                  >
-                    {m.badge}
+              <img
+                src={m.coverUrl}
+                alt={m.name}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" />
+
+              <div className="relative h-full p-3.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-slate-100 border border-white/15">
+                    {m.type}
                   </span>
-                )}
-              </div>
-              <div className="text-sm font-bold text-white group-hover:text-violet-200 truncate">
-                {m.name}
-              </div>
-              <div className="flex items-center justify-between mt-2 text-[11px] text-slate-300">
-                <span className="flex items-center gap-1 text-violet-300">
-                  <Star className="w-3 h-3 fill-violet-400 text-violet-400" />
-                  {m.rating}
-                </span>
-                <span className="text-slate-400">{m.runs} runs</span>
+                  {m.badge && (
+                    <span
+                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                        m.badge === "HOT"
+                          ? "bg-rose-500 text-white"
+                          : "bg-emerald-400 text-slate-950"
+                      }`}
+                    >
+                      {m.badge}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <div className="text-sm font-bold text-white group-hover:text-violet-200 truncate">
+                    {m.name}
+                  </div>
+                  <div className="flex items-center justify-between mt-1 text-[11px] text-slate-200">
+                    <span className="flex items-center gap-1 text-violet-300 font-medium">
+                      <Star className="w-3 h-3 fill-violet-400 text-violet-400" />
+                      {m.rating}
+                    </span>
+                    <span className="text-slate-300/90">{m.runs} runs</span>
+                  </div>
+                </div>
               </div>
             </button>
           ))}
@@ -451,31 +463,38 @@ export default function SeaArtHomePage() {
               key={tool.id}
               type="button"
               onClick={() => goToCreate()}
-              className="rounded-2xl bg-[#181920] hover:bg-[#1f202a] border border-white/10 hover:border-violet-500/40 p-4 text-left transition flex flex-col justify-between gap-3"
+              className="group relative h-40 rounded-2xl overflow-hidden bg-[#181920] border border-white/10 hover:border-violet-500/50 text-left transition"
             >
-              <div className="flex items-center justify-between">
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r ${tool.accent} text-slate-950`}
-                >
-                  APP | {tool.tag}
-                </span>
-                {tool.badge && (
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                      tool.badge === "HOT"
-                        ? "bg-rose-500 text-white"
-                        : "bg-emerald-400 text-slate-950"
-                    }`}
-                  >
-                    {tool.badge}
+              <img
+                src={tool.coverUrl}
+                alt={tool.title}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0d0e12]/95 via-[#0d0e12]/65 to-black/30" />
+
+              <div className="relative h-full p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-slate-100 border border-white/15">
+                    APP | {tool.tag}
                   </span>
-                )}
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">{tool.title}</h3>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  {tool.desc}
-                </p>
+                  {tool.badge && (
+                    <span
+                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                        tool.badge === "HOT"
+                          ? "bg-rose-500 text-white"
+                          : "bg-emerald-400 text-slate-950"
+                      }`}
+                    >
+                      {tool.badge}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">{tool.title}</h3>
+                  <p className="text-xs text-slate-300/90 mt-1 line-clamp-2 leading-relaxed">
+                    {tool.desc}
+                  </p>
+                </div>
               </div>
             </button>
           ))}
@@ -715,7 +734,7 @@ export default function SeaArtHomePage() {
               </div>
             </div>
             <div className="text-[11px] text-slate-500">
-              SeaArt Legacy Clone • Mobile Ready
+              SEAART.AI • AI Creation Studio
             </div>
           </div>
         </div>
@@ -802,11 +821,11 @@ export default function SeaArtHomePage() {
               <Crown className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-bold text-white">
-              SeaArt Demo Workspace
+              Welcome to SeaArt.AI
             </h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              No account needed in this demo—you already have 180 free stamina
-              and full access to Legacy Mode.
+              Sign in or jump straight into Legacy Studio with 180 free stamina
+              credits ready to use.
             </p>
             <div className="flex gap-2">
               <button

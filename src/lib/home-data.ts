@@ -1,4 +1,4 @@
-import { createArtworkDataUrl } from "./mock-data";
+import { assetUrl } from "./mock-data";
 
 export interface TrendingModel {
   id: string;
@@ -7,7 +7,7 @@ export interface TrendingModel {
   type: "Checkpoint" | "LoRA" | "Video";
   rating: string;
   runs: string;
-  gradient: string;
+  coverUrl: string;
 }
 
 export interface CommunityPost {
@@ -32,7 +32,7 @@ export interface AIToolCard {
   desc: string;
   tag: "Image" | "Video" | "App";
   badge?: "HOT" | "NEW";
-  accent: string;
+  coverUrl: string;
 }
 
 export const SEARCH_SCOPES = [
@@ -55,7 +55,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Checkpoint",
     rating: "4.9",
     runs: "1.2M",
-    gradient: "from-violet-600/30 via-fuchsia-500/20 to-cyan-500/20",
+    coverUrl: assetUrl("/images/model-1.jpg"),
   },
   {
     id: "m2",
@@ -64,7 +64,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Checkpoint",
     rating: "4.8",
     runs: "940K",
-    gradient: "from-blue-600/30 via-cyan-500/20 to-emerald-500/20",
+    coverUrl: assetUrl("/images/model-2.jpg"),
   },
   {
     id: "m3",
@@ -73,7 +73,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Video",
     rating: "4.9",
     runs: "610K",
-    gradient: "from-amber-500/25 via-rose-500/20 to-purple-600/25",
+    coverUrl: assetUrl("/images/model-3.jpg"),
   },
   {
     id: "m4",
@@ -82,7 +82,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Video",
     rating: "4.7",
     runs: "530K",
-    gradient: "from-emerald-500/25 via-teal-500/20 to-blue-600/25",
+    coverUrl: assetUrl("/images/model-4.jpg"),
   },
   {
     id: "m5",
@@ -90,7 +90,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Checkpoint",
     rating: "4.8",
     runs: "820K",
-    gradient: "from-indigo-600/30 via-purple-500/20 to-pink-500/20",
+    coverUrl: assetUrl("/images/model-5.jpg"),
   },
   {
     id: "m6",
@@ -98,7 +98,7 @@ export const TRENDING_MODELS: TrendingModel[] = [
     type: "Checkpoint",
     rating: "4.9",
     runs: "1.5M",
-    gradient: "from-pink-600/25 via-rose-500/20 to-amber-500/20",
+    coverUrl: assetUrl("/images/model-6.jpg"),
   },
 ];
 
@@ -109,7 +109,7 @@ export const AI_TOOLS_SHOWCASE: AIToolCard[] = [
     desc: "Classic SDXL & LoRA parameter drawer with Private Channel feed.",
     tag: "Image",
     badge: "HOT",
-    accent: "from-blue-500 to-cyan-400",
+    coverUrl: assetUrl("/images/model-2.jpg"),
   },
   {
     id: "t2",
@@ -117,14 +117,14 @@ export const AI_TOOLS_SHOWCASE: AIToolCard[] = [
     desc: "Animate any portrait or scene with smooth cinematic motion.",
     tag: "Video",
     badge: "NEW",
-    accent: "from-purple-500 to-pink-500",
+    coverUrl: assetUrl("/images/model-4.jpg"),
   },
   {
     id: "t3",
     title: "AI Face & Portrait",
     desc: "Studio-grade lighting, outfit swap, and high-res restoration.",
     tag: "App",
-    accent: "from-emerald-500 to-teal-400",
+    coverUrl: assetUrl("/images/model-1.jpg"),
   },
   {
     id: "t4",
@@ -132,7 +132,7 @@ export const AI_TOOLS_SHOWCASE: AIToolCard[] = [
     desc: "Ultra-sharp typography and complex multi-subject compositions.",
     tag: "Image",
     badge: "NEW",
-    accent: "from-amber-500 to-orange-500",
+    coverUrl: assetUrl("/images/model-5.jpg"),
   },
 ];
 
@@ -148,116 +148,86 @@ export const COMMUNITY_CATEGORIES = [
 export const COMMUNITY_POSTS: CommunityPost[] = [
   {
     id: "p1",
-    title: "Cardboard Heroine",
+    title: "Golden Hour Portrait",
     prompt:
-      "anime girl in cardboard armor, sunset rooftop, warm orange light, expressive eyes, vibrant illustration",
+      "editorial portrait in warm golden hour sunlight, shallow depth of field, natural skin texture, 85mm f/1.4",
     creator: "ダン",
     avatarBg: "bg-pink-500",
-    category: "Anime",
-    model: "NL Illustrious",
+    category: "Photorealistic",
+    model: "SeaArt Film V2",
     likes: 72,
     views: "326",
     width: 736,
-    height: 1120,
-    imageUrl: createArtworkDataUrl(
-      "anime girl cardboard armor sunset rooftop",
-      736,
-      1120,
-      101,
-      3
-    ),
+    height: 1104,
+    imageUrl: assetUrl("/images/post-1.jpg"),
   },
   {
     id: "p2",
-    title: "Midtown Rainy Walk",
+    title: "Misty Valley Dawn",
     prompt:
-      "street photography in Manhattan, shallow depth of field, golden hour reflections, 35mm film grain",
+      "dramatic mountain valley at sunrise, mist drifting over emerald pine forest, cinematic landscape, 8k",
     creator: "SeaArt Official",
     avatarBg: "bg-indigo-500",
-    category: "Photorealistic",
-    model: "SeaArt Film V2",
+    category: "3D & Concept",
+    model: "Flux.1 Dev",
     likes: 1900,
     views: "4.7K",
     width: 832,
     height: 1024,
     isVideo: true,
-    imageUrl: createArtworkDataUrl(
-      "street photography Manhattan golden hour",
-      832,
-      1024,
-      202,
-      1
-    ),
+    imageUrl: assetUrl("/images/post-2.jpg"),
   },
   {
     id: "p3",
-    title: "IceCold Orange Soda",
+    title: "Editorial Studio Look",
     prompt:
-      "vibrant pop art anime poster, sparkling orange soda can, dynamic splashes, crisp lineart",
+      "high fashion studio portrait, soft rim lighting, clean minimalist backdrop, crisp detail",
     creator: "Slender",
     avatarBg: "bg-orange-500",
-    category: "Anime",
-    model: "Animagine XL 3.1",
+    category: "Photorealistic",
+    model: "SeaArt Film V2",
     likes: 48,
     views: "214",
     width: 736,
-    height: 1200,
-    imageUrl: createArtworkDataUrl(
-      "pop art anime poster sparkling orange soda",
-      736,
-      1200,
-      303,
-      3
-    ),
+    height: 1180,
+    imageUrl: assetUrl("/images/post-3.jpg"),
   },
   {
     id: "p4",
-    title: "Rose Petal Bath",
+    title: "Emerald Cascade",
     prompt:
-      "A woman lies in a bath surrounded by rose petals, water reflections, soft cinematic lighting, ultra detailed",
+      "serene forest waterfall, long exposure silky water, lush moss, soft diffused daylight",
     creator: "LunaAI",
     avatarBg: "bg-purple-500",
     category: "SDXL",
-    model: "SeaArt Film V2",
+    model: "NL Illustrious",
     likes: 318,
     views: "1.4K",
     width: 832,
     height: 1216,
-    imageUrl: createArtworkDataUrl(
-      "rose petals water reflections soft cinematic",
-      832,
-      1216,
-      404,
-      0
-    ),
+    imageUrl: assetUrl("/images/post-4.jpg"),
   },
   {
     id: "p5",
-    title: "Neon Cyber Market",
+    title: "Alpine Mirror Lake",
     prompt:
-      "cyberpunk street market at night, neon rain, holographic signs, lone traveler in trench coat, volumetric fog",
+      "crystal clear alpine lake reflecting snow-capped peaks, serene blue hour, wide angle photography",
     creator: "KuroByte",
     avatarBg: "bg-cyan-500",
     category: "3D & Concept",
-    model: "Flux.1 Dev",
+    model: "Kling Image 4.0",
     likes: 512,
     views: "2.8K",
     width: 1024,
     height: 1024,
     isVideo: true,
-    imageUrl: createArtworkDataUrl(
-      "cyberpunk street market neon rain holographic",
-      1024,
-      1024,
-      505,
-      4
-    ),
+    imageUrl: assetUrl("/images/post-5.jpg"),
   },
   {
     id: "p6",
-    title: "Twin Tails & Leg Warmers",
+    title: "Cozy Blanket Companion",
     prompt:
-      "masterpiece, high_quality, highres, flat_colors, gradient, woman, hair_bun, braided, twin_tails, fluffy_leg_warmers",
+      "masterpiece, high_quality, warm indoor lighting, cozy aesthetic, soft bokeh, ultra detailed",
     creator: "MiyuChan",
     avatarBg: "bg-emerald-500",
     category: "SDXL",
@@ -265,41 +235,29 @@ export const COMMUNITY_POSTS: CommunityPost[] = [
     likes: 164,
     views: "890",
     width: 736,
-    height: 1304,
-    imageUrl: createArtworkDataUrl(
-      "flat_colors gradient hair_bun twin_tails",
-      736,
-      1304,
-      606,
-      2
-    ),
+    height: 1280,
+    imageUrl: assetUrl("/images/post-6.jpg"),
   },
   {
     id: "p7",
-    title: "Floating Citadel",
+    title: "Highland Horizon",
     prompt:
-      "epic fantasy floating citadel above clouds, glowing crystal spires, dramatic sunset sky, concept art",
+      "sweeping mountain ridge under dramatic clouds, golden sunbeams, epic cinematic scale",
     creator: "Aether",
     avatarBg: "bg-amber-500",
-    category: "3D & Concept",
-    model: "Flux.1 Dev",
+    category: "Anime",
+    model: "Animagine XL 3.1",
     likes: 429,
     views: "1.9K",
     width: 1200,
     height: 800,
-    imageUrl: createArtworkDataUrl(
-      "floating citadel above clouds crystal spires",
-      1200,
-      800,
-      707,
-      0
-    ),
+    imageUrl: assetUrl("/images/post-7.jpg"),
   },
   {
     id: "p8",
-    title: "Seedance Motion Reel",
+    title: "Winter Peak Motion",
     prompt:
-      "fluid kinetic dance in bioluminescent forest, slow motion camera orbit, 60fps cinematic",
+      "fluid aerial drone orbit over snowy mountain peaks, crisp winter sunlight, 60fps cinematic",
     creator: "StudioX",
     avatarBg: "bg-teal-500",
     category: "Video",
@@ -309,12 +267,6 @@ export const COMMUNITY_POSTS: CommunityPost[] = [
     width: 832,
     height: 1120,
     isVideo: true,
-    imageUrl: createArtworkDataUrl(
-      "bioluminescent forest slow motion camera orbit",
-      832,
-      1120,
-      808,
-      2
-    ),
+    imageUrl: assetUrl("/images/post-8.jpg"),
   },
 ];
