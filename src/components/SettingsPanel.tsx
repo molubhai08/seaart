@@ -552,7 +552,13 @@ export default function SettingsPanel({
                     Customization
                   </option>
                   <option value="Portrait 2:3" className="bg-[#161b29]">
-                    Portrait 2:3
+                    Portrait 2:3 (832×1216)
+                  </option>
+                  <option value="Portrait 4:5" className="bg-[#161b29]">
+                    Portrait 4:5 (896×1120)
+                  </option>
+                  <option value="Fast 4:5" className="bg-[#161b29]">
+                    Fast 4:5 (768×960)
                   </option>
                   <option value="Square 1:1" className="bg-[#161b29]">
                     Square 1:1

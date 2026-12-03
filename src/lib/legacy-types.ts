@@ -5,6 +5,8 @@ export type GenerationMode = "Text to Image" | "Image to Image" | "ControlNet";
 export type ImageSizePreset =
   | "Customization"
   | "Portrait 2:3"
+  | "Portrait 4:5"
+  | "Fast 4:5"
   | "Square 1:1"
   | "Vertical 9:16"
   | "Landscape 16:9";

@@ -64,6 +64,8 @@ export const SAMPLERS: string[] = [
 
 export const SIZE_PRESETS: Record<string, { width: number; height: number }> = {
   "Portrait 2:3": { width: 832, height: 1216 },
+  "Portrait 4:5": { width: 896, height: 1120 },
+  "Fast 4:5": { width: 768, height: 960 },
   "Square 1:1": { width: 1024, height: 1024 },
   "Vertical 9:16": { width: 736, height: 1304 },
   "Landscape 16:9": { width: 1304, height: 736 },
