@@ -42,7 +42,7 @@ interface SettingsPanelProps {
   onOpenHistory: () => void;
   onBackHome?: () => void;
   stamina: number;
-  isGenerating: boolean;
+  activeQueueCount: number;
   forgeUrl: string;
   onForgeUrlChange: (url: string) => void;
   forgeConnected: boolean;
@@ -69,7 +69,7 @@ export default function SettingsPanel({
   onOpenHistory,
   onBackHome,
   stamina,
-  isGenerating,
+  activeQueueCount,
   forgeUrl,
   onForgeUrlChange,
   forgeConnected,
@@ -776,11 +776,13 @@ export default function SettingsPanel({
 
         <button
           type="button"
-          disabled={isGenerating || !settings.prompt.trim()}
+          disabled={!settings.prompt.trim()}
           onClick={onGenerate}
           className="flex-1 h-11 rounded-xl bg-gradient-to-r from-[#3888f7] via-[#1ea8f7] to-[#1ed4ea] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-[15px] flex items-center justify-center gap-1.5 shadow-lg shadow-cyan-500/20 transition cursor-pointer"
         >
-          <span>{isGenerating ? "Generating..." : "Generate"}</span>
+          <span>
+            {activeQueueCount > 0 ? `Generate (Queue: ${activeQueueCount})` : "Generate"}
+          </span>
           <Zap className="w-4 h-4 fill-white" />
           <span className="text-sm font-bold">{staminaCost}</span>
         </button>

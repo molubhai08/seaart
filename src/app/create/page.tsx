@@ -52,7 +52,7 @@ function LegacyStudioInner() {
   const [history, setHistory] = useState<GenerationEntry[]>(INITIAL_HISTORY);
   const [stamina, setStamina] = useState<number>(180);
   const [mobileView, setMobileView] = useState<"settings" | "channel">("settings");
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [activeQueueCount, setActiveQueueCount] = useState(0);
 
   // Forge laptop server state
   const [forgeUrl, setForgeUrl] = useState<string>(DEFAULT_FORGE_URL);
@@ -62,6 +62,8 @@ function LegacyStudioInner() {
   const [forgeLoras, setForgeLoras] = useState<ForgeLoraItem[]>([]);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
+  const queueRef = useRef<{ id: string; snapshot: GenerationSettings; useForge: boolean; url: string }[]>([]);
+  const isProcessingRef = useRef(false);
 
   const checkForge = useCallback(async (urlToCheck: string) => {
     setForgeChecking(true);
@@ -155,8 +157,74 @@ function LegacyStudioInner() {
     setStoredForgeUrl(nextUrl);
   };
 
-  const handleGenerate = async () => {
-    if (!settings.prompt.trim() || isGenerating) return;
+  const processQueue = useCallback(async () => {
+    if (isProcessingRef.current) return;
+    isProcessingRef.current = true;
+
+    while (queueRef.current.length > 0) {
+      const task = queueRef.current[0];
+      const { id: taskId, snapshot, useForge, url } = task;
+      let completedImages: {
+        id: string;
+        url: string;
+        width: number;
+        height: number;
+        seed: number;
+      }[] | null = null;
+
+      if (useForge) {
+        try {
+          const result = await generateWithForge(url, snapshot);
+          completedImages = result.images.map((imgUrl, idx) => ({
+            id: `${taskId}-img-${idx}`,
+            url: imgUrl,
+            width: snapshot.width,
+            height: snapshot.height,
+            seed: result.seeds[idx] ?? 0,
+          }));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      if (!completedImages) {
+        await new Promise((r) => setTimeout(r, 900));
+        const baseSeed =
+          snapshot.seed !== "-1" && !Number.isNaN(Number(snapshot.seed))
+            ? Number(snapshot.seed)
+            : Math.floor(100000 + Math.random() * 899999);
+
+        completedImages = Array.from({ length: snapshot.quantity }).map(
+          (_, idx) => {
+            const imgSeed = baseSeed + idx;
+            return {
+              id: `${taskId}-img-${idx}`,
+              url: pickGeneratedImageUrl(imgSeed),
+              width: snapshot.width,
+              height: snapshot.height,
+              seed: imgSeed,
+            };
+          }
+        );
+      }
+
+      setHistory((prev) =>
+        prev.map((item) =>
+          item.id === taskId
+            ? { ...item, status: "completed", images: completedImages! }
+            : item
+        )
+      );
+      queueRef.current.shift();
+      setActiveQueueCount(queueRef.current.length);
+      scrollFeedToBottom();
+    }
+
+    isProcessingRef.current = false;
+  }, []);
+
+  const handleGenerate = () => {
+    if (!settings.prompt.trim()) return;
 
     const cost = settings.freeCreation
       ? 0
@@ -177,7 +245,13 @@ function LegacyStudioInner() {
         ? "Img2Img"
         : "ControlNet";
 
-    const newId = `gen-${Date.now()}`;
+    const newId = `gen-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const snapshot: GenerationSettings = {
+      ...settings,
+      prompt: settings.prompt.trim(),
+      loras: settings.loras.map((l) => ({ ...l })),
+    };
+
     const pendingEntry: GenerationEntry = {
       id: newId,
       createdAt: now.toISOString(),
@@ -186,13 +260,13 @@ function LegacyStudioInner() {
       modeTag,
       modelTag: forgeConnected ? "Forge" : (modelMeta?.tag ?? settings.tab),
       modelName: settings.model,
-      prompt: settings.prompt.trim(),
-      negativePrompt: settings.negativePrompt,
-      width: settings.width,
-      height: settings.height,
-      steps: settings.steps,
-      cfgScale: settings.cfgScale,
-      sampler: settings.sampler,
+      prompt: snapshot.prompt,
+      negativePrompt: snapshot.negativePrompt,
+      width: snapshot.width,
+      height: snapshot.height,
+      steps: snapshot.steps,
+      cfgScale: snapshot.cfgScale,
+      sampler: snapshot.sampler,
       status: "generating",
       images: [],
     };
@@ -201,69 +275,17 @@ function LegacyStudioInner() {
       setStamina((s) => Math.max(0, s - cost));
     }
     setHistory((prev) => [...prev, pendingEntry]);
-    setIsGenerating(true);
     setMobileView("channel");
     scrollFeedToBottom();
 
-    if (forgeConnected) {
-      try {
-        const result = await generateWithForge(forgeUrl, settings);
-        const generatedImages = result.images.map((url, idx) => ({
-          id: `${newId}-img-${idx}`,
-          url,
-          width: settings.width,
-          height: settings.height,
-          seed: result.seeds[idx] ?? 0,
-        }));
-
-        setHistory((prev) =>
-          prev.map((item) =>
-            item.id === newId
-              ? { ...item, status: "completed", images: generatedImages }
-              : item
-          )
-        );
-        setIsGenerating(false);
-        scrollFeedToBottom();
-        return;
-      } catch (err) {
-        alert(
-          err instanceof Error
-            ? err.message
-            : "Forge generation failed. Falling back to preview."
-        );
-      }
-    }
-
-    setTimeout(() => {
-      const baseSeed =
-        settings.seed !== "-1" && !Number.isNaN(Number(settings.seed))
-          ? Number(settings.seed)
-          : Math.floor(100000 + Math.random() * 899999);
-
-      const generatedImages = Array.from({ length: settings.quantity }).map(
-        (_, idx) => {
-          const imgSeed = baseSeed + idx;
-          return {
-            id: `${newId}-img-${idx}`,
-            url: pickGeneratedImageUrl(imgSeed),
-            width: settings.width,
-            height: settings.height,
-            seed: imgSeed,
-          };
-        }
-      );
-
-      setHistory((prev) =>
-        prev.map((item) =>
-          item.id === newId
-            ? { ...item, status: "completed", images: generatedImages }
-            : item
-        )
-      );
-      setIsGenerating(false);
-      scrollFeedToBottom();
-    }, 900);
+    queueRef.current.push({
+      id: newId,
+      snapshot,
+      useForge: forgeConnected,
+      url: forgeUrl,
+    });
+    setActiveQueueCount(queueRef.current.length);
+    processQueue();
   };
 
   const handleReuseEntry = (entry: GenerationEntry) => {
@@ -304,7 +326,7 @@ function LegacyStudioInner() {
           }}
           onBackHome={() => router.push("/")}
           stamina={stamina}
-          isGenerating={isGenerating}
+          activeQueueCount={activeQueueCount}
           forgeUrl={forgeUrl}
           onForgeUrlChange={handleForgeUrlChange}
           forgeConnected={forgeConnected}
