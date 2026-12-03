@@ -48,22 +48,45 @@ export async function fetchForgeStatus(
   const timer = setTimeout(() => controller.abort(), 4000);
 
   try {
-    const [modelsRes, lorasRes] = await Promise.all([
-      fetch(`${cleanUrl}/sdapi/v1/sd-models`, { signal: controller.signal }),
-      fetch(`${cleanUrl}/sdapi/v1/loras`, { signal: controller.signal }),
+    const [optionsRes, modelsRes, lorasRes] = await Promise.all([
+      fetch(`${cleanUrl}/sdapi/v1/options`, { signal: controller.signal }),
+      fetch(`${cleanUrl}/sdapi/v1/sd-models`, { signal: controller.signal }).catch(
+        () => null
+      ),
+      fetch(`${cleanUrl}/sdapi/v1/loras`, { signal: controller.signal }).catch(
+        () => null
+      ),
     ]);
 
-    if (!modelsRes.ok) {
-      throw new Error(`HTTP ${modelsRes.status}`);
+    if (!optionsRes.ok) {
+      throw new Error(`HTTP ${optionsRes.status}`);
     }
 
-    const models: ForgeModelItem[] = await modelsRes.json();
-    const loras: ForgeLoraItem[] = lorasRes.ok ? await lorasRes.json() : [];
+    const optionsData = (await optionsRes.json()) as {
+      sd_model_checkpoint?: string;
+    };
+
+    let models: ForgeModelItem[] = [];
+    if (modelsRes && modelsRes.ok) {
+      models = await modelsRes.json();
+    } else if (optionsData.sd_model_checkpoint) {
+      models = [
+        {
+          title: optionsData.sd_model_checkpoint,
+          model_name: optionsData.sd_model_checkpoint.replace(/\.[^/.]+$/, ""),
+        },
+      ];
+    }
+
+    const rawLoras: ForgeLoraItem[] =
+      lorasRes && lorasRes.ok ? await lorasRes.json() : [];
+    const loras = rawLoras.filter((l) => Boolean(l && l.name));
 
     return {
       connected: true,
       models,
       loras,
+      currentModel: optionsData.sd_model_checkpoint,
     };
   } catch (err) {
     return {
