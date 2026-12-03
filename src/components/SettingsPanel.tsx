@@ -36,6 +36,7 @@ interface SettingsPanelProps {
   onGenerate: () => void;
   onReset: () => void;
   onOpenHistory: () => void;
+  onBackHome?: () => void;
   stamina: number;
   isGenerating: boolean;
 }
@@ -55,6 +56,7 @@ export default function SettingsPanel({
   onGenerate,
   onReset,
   onOpenHistory,
+  onBackHome,
   stamina,
   isGenerating,
 }: SettingsPanelProps) {
@@ -117,8 +119,8 @@ export default function SettingsPanel({
       <header className="relative flex items-center justify-between px-4 h-12 shrink-0 border-b border-white/5 bg-[#0b0d14]">
         <button
           type="button"
-          onClick={onOpenHistory}
-          title="View Private Channel"
+          onClick={onBackHome ?? onOpenHistory}
+          title={onBackHome ? "Back to Home" : "View Private Channel"}
           className="p-1.5 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition"
         >
           <ChevronLeft className="w-5 h-5" />
