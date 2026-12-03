@@ -1,0 +1,152 @@
+import { GenerationSettings } from "./legacy-types";
+
+export const DEFAULT_FORGE_URL = "http://192.168.29.133:7860";
+const STORAGE_KEY_FORGE_URL = "seaart_forge_url_v1";
+
+export interface ForgeModelItem {
+  title: string;
+  model_name: string;
+}
+
+export interface ForgeLoraItem {
+  name: string;
+  alias?: string;
+  path?: string;
+}
+
+export interface ForgeStatusResult {
+  connected: boolean;
+  models: ForgeModelItem[];
+  loras: ForgeLoraItem[];
+  currentModel?: string;
+  error?: string;
+}
+
+export function getStoredForgeUrl(): string {
+  if (typeof window === "undefined") return DEFAULT_FORGE_URL;
+  try {
+    return localStorage.getItem(STORAGE_KEY_FORGE_URL) || DEFAULT_FORGE_URL;
+  } catch {
+    return DEFAULT_FORGE_URL;
+  }
+}
+
+export function setStoredForgeUrl(url: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY_FORGE_URL, url.replace(/\/+$/, ""));
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchForgeStatus(
+  baseUrl: string
+): Promise<ForgeStatusResult> {
+  const cleanUrl = baseUrl.replace(/\/+$/, "");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+
+  try {
+    const [modelsRes, lorasRes] = await Promise.all([
+      fetch(`${cleanUrl}/sdapi/v1/sd-models`, { signal: controller.signal }),
+      fetch(`${cleanUrl}/sdapi/v1/loras`, { signal: controller.signal }),
+    ]);
+
+    if (!modelsRes.ok) {
+      throw new Error(`HTTP ${modelsRes.status}`);
+    }
+
+    const models: ForgeModelItem[] = await modelsRes.json();
+    const loras: ForgeLoraItem[] = lorasRes.ok ? await lorasRes.json() : [];
+
+    return {
+      connected: true,
+      models,
+      loras,
+    };
+  } catch (err) {
+    return {
+      connected: false,
+      models: [],
+      loras: [],
+      error: err instanceof Error ? err.message : "Connection failed",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function generateWithForge(
+  baseUrl: string,
+  settings: GenerationSettings
+): Promise<{ images: string[]; seeds: number[] }> {
+  const cleanUrl = baseUrl.replace(/\/+$/, "");
+
+  const loraTags = settings.loras
+    .map((l) => `<lora:${l.id}:${l.weight.toFixed(2)}>`)
+    .filter((tag) => !settings.prompt.includes(tag))
+    .join(" ");
+
+  const fullPrompt = loraTags
+    ? `${settings.prompt.trim()} ${loraTags}`
+    : settings.prompt.trim();
+
+  const parsedSeed =
+    settings.seed !== "-1" && !Number.isNaN(Number(settings.seed))
+      ? Number(settings.seed)
+      : -1;
+
+  const payload = {
+    prompt: fullPrompt,
+    negative_prompt: settings.negativePrompt,
+    width: settings.width,
+    height: settings.height,
+    steps: settings.steps,
+    cfg_scale: settings.cfgScale,
+    sampler_name: settings.sampler,
+    batch_size: settings.quantity,
+    seed: parsedSeed,
+    save_images: true,
+    send_images: true,
+    override_settings: settings.model
+      ? { sd_model_checkpoint: settings.model }
+      : undefined,
+  };
+
+  const res = await fetch(`${cleanUrl}/sdapi/v1/txt2img`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Forge generation failed (${res.status}): ${errText}`);
+  }
+
+  const data = (await res.json()) as {
+    images?: string[];
+    info?: string;
+  };
+
+  const rawImages = data.images ?? [];
+  let baseSeed = Math.floor(100000 + Math.random() * 899999);
+  if (data.info) {
+    try {
+      const parsedInfo = JSON.parse(data.info);
+      if (typeof parsedInfo.seed === "number") {
+        baseSeed = parsedInfo.seed;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    images: rawImages.map((b64) =>
+      b64.startsWith("data:") ? b64 : `data:image/png;base64,${b64}`
+    ),
+    seeds: rawImages.map((_, idx) => baseSeed + idx),
+  };
+}

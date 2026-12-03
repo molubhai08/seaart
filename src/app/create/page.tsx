@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import SettingsPanel from "@/components/SettingsPanel";
 import PrivateChannelFeed from "@/components/PrivateChannelFeed";
@@ -11,6 +11,15 @@ import {
   INITIAL_HISTORY,
   pickGeneratedImageUrl,
 } from "@/lib/mock-data";
+import {
+  DEFAULT_FORGE_URL,
+  ForgeLoraItem,
+  ForgeModelItem,
+  fetchForgeStatus,
+  generateWithForge,
+  getStoredForgeUrl,
+  setStoredForgeUrl,
+} from "@/lib/forge-api";
 
 const STORAGE_KEY_HISTORY = "seaart_legacy_history_v2";
 const STORAGE_KEY_STAMINA = "seaart_legacy_stamina_v1";
@@ -44,7 +53,40 @@ function LegacyStudioInner() {
   const [mobileView, setMobileView] = useState<"settings" | "channel">("settings");
   const [isGenerating, setIsGenerating] = useState(false);
 
+  // Forge laptop server state
+  const [forgeUrl, setForgeUrl] = useState<string>(DEFAULT_FORGE_URL);
+  const [forgeConnected, setForgeConnected] = useState(false);
+  const [forgeChecking, setForgeChecking] = useState(false);
+  const [forgeModels, setForgeModels] = useState<ForgeModelItem[]>([]);
+  const [forgeLoras, setForgeLoras] = useState<ForgeLoraItem[]>([]);
+
   const feedRef = useRef<HTMLDivElement | null>(null);
+
+  const checkForge = useCallback(async (urlToCheck: string) => {
+    setForgeChecking(true);
+    const res = await fetchForgeStatus(urlToCheck);
+    setForgeConnected(res.connected);
+    setForgeModels(res.models);
+    setForgeLoras(res.loras);
+    setForgeChecking(false);
+    if (res.connected && res.models.length > 0) {
+      setSettings((prev) => {
+        const match = res.models.find((m) =>
+          m.title.toLowerCase().includes("illustrious")
+        );
+        if (match && !res.models.some((m) => m.title === prev.model)) {
+          return { ...prev, model: match.title };
+        }
+        return prev;
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const savedUrl = getStoredForgeUrl();
+    setForgeUrl(savedUrl);
+    checkForge(savedUrl);
+  }, [checkForge]);
 
   useEffect(() => {
     try {
@@ -92,15 +134,20 @@ function LegacyStudioInner() {
     });
   };
 
-  const handleGenerate = () => {
+  const handleForgeUrlChange = (nextUrl: string) => {
+    setForgeUrl(nextUrl);
+    setStoredForgeUrl(nextUrl);
+  };
+
+  const handleGenerate = async () => {
     if (!settings.prompt.trim() || isGenerating) return;
 
     const cost = settings.freeCreation
       ? 0
       : settings.quantity * (settings.refiner ? 12 : 9);
 
-    if (stamina < cost) {
-      alert("Not enough stamina! Enable Free Creation or wait for recharge.");
+    if (!forgeConnected && stamina < cost) {
+      alert("Not enough stamina! Enable Free Creation or connect your laptop Forge server.");
       return;
     }
 
@@ -121,7 +168,7 @@ function LegacyStudioInner() {
       dateLabel,
       timestampLabel,
       modeTag,
-      modelTag: modelMeta?.tag ?? settings.tab,
+      modelTag: forgeConnected ? "Forge" : (modelMeta?.tag ?? settings.tab),
       modelName: settings.model,
       prompt: settings.prompt.trim(),
       negativePrompt: settings.negativePrompt,
@@ -134,11 +181,43 @@ function LegacyStudioInner() {
       images: [],
     };
 
-    setStamina((s) => Math.max(0, s - cost));
+    if (!forgeConnected) {
+      setStamina((s) => Math.max(0, s - cost));
+    }
     setHistory((prev) => [...prev, pendingEntry]);
     setIsGenerating(true);
     setMobileView("channel");
     scrollFeedToBottom();
+
+    if (forgeConnected) {
+      try {
+        const result = await generateWithForge(forgeUrl, settings);
+        const generatedImages = result.images.map((url, idx) => ({
+          id: `${newId}-img-${idx}`,
+          url,
+          width: settings.width,
+          height: settings.height,
+          seed: result.seeds[idx] ?? 0,
+        }));
+
+        setHistory((prev) =>
+          prev.map((item) =>
+            item.id === newId
+              ? { ...item, status: "completed", images: generatedImages }
+              : item
+          )
+        );
+        setIsGenerating(false);
+        scrollFeedToBottom();
+        return;
+      } catch (err) {
+        alert(
+          err instanceof Error
+            ? err.message
+            : "Forge generation failed. Falling back to preview."
+        );
+      }
+    }
 
     setTimeout(() => {
       const baseSeed =
@@ -168,7 +247,7 @@ function LegacyStudioInner() {
       );
       setIsGenerating(false);
       scrollFeedToBottom();
-    }, 1200);
+    }, 900);
   };
 
   const handleReuseEntry = (entry: GenerationEntry) => {
@@ -210,6 +289,13 @@ function LegacyStudioInner() {
           onBackHome={() => router.push("/")}
           stamina={stamina}
           isGenerating={isGenerating}
+          forgeUrl={forgeUrl}
+          onForgeUrlChange={handleForgeUrlChange}
+          forgeConnected={forgeConnected}
+          forgeChecking={forgeChecking}
+          onRefreshForge={() => checkForge(forgeUrl)}
+          forgeModels={forgeModels}
+          forgeLoras={forgeLoras}
         />
       </div>
 

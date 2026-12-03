@@ -15,6 +15,8 @@ import {
   RotateCcw,
   Zap,
   Check,
+  Server,
+  RefreshCw,
 } from "lucide-react";
 import {
   GenerationMode,
@@ -29,6 +31,7 @@ import {
   SAMPLERS,
   SIZE_PRESETS,
 } from "@/lib/mock-data";
+import { ForgeLoraItem, ForgeModelItem } from "@/lib/forge-api";
 
 interface SettingsPanelProps {
   settings: GenerationSettings;
@@ -39,6 +42,13 @@ interface SettingsPanelProps {
   onBackHome?: () => void;
   stamina: number;
   isGenerating: boolean;
+  forgeUrl: string;
+  onForgeUrlChange: (url: string) => void;
+  forgeConnected: boolean;
+  forgeChecking: boolean;
+  onRefreshForge: () => void;
+  forgeModels: ForgeModelItem[];
+  forgeLoras: ForgeLoraItem[];
 }
 
 const TABS: { id: StudioTab; hot?: boolean }[] = [
@@ -59,6 +69,13 @@ export default function SettingsPanel({
   onBackHome,
   stamina,
   isGenerating,
+  forgeUrl,
+  onForgeUrlChange,
+  forgeConnected,
+  forgeChecking,
+  onRefreshForge,
+  forgeModels,
+  forgeLoras,
 }: SettingsPanelProps) {
   const [generalOpen, setGeneralOpen] = useState(true);
   const [basicOpen, setBasicOpen] = useState(true);
@@ -67,7 +84,25 @@ export default function SettingsPanel({
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [loraPickerOpen, setLoraPickerOpen] = useState(false);
+  const [serverOpen, setServerOpen] = useState(false);
   const [randomIdx, setRandomIdx] = useState(0);
+
+  const modelChoices =
+    forgeModels.length > 0
+      ? forgeModels.map((m) => ({
+          name: m.title,
+          tag: "Forge" as const,
+          desc: m.model_name,
+        }))
+      : AVAILABLE_MODELS;
+
+  const loraChoices =
+    forgeLoras.length > 0
+      ? forgeLoras.map((l) => ({
+          id: l.name,
+          name: l.alias || l.name,
+        }))
+      : AVAILABLE_LORAS;
 
   const staminaCost = settings.freeCreation
     ? 0
@@ -159,12 +194,67 @@ export default function SettingsPanel({
           )}
         </div>
 
-        {/* Stamina Pill */}
-        <div className="flex items-center gap-1 text-xs font-medium text-cyan-300 bg-[#131929] border border-cyan-500/20 px-2.5 py-1 rounded-full">
-          <Zap className="w-3.5 h-3.5 fill-cyan-400 text-cyan-400" />
-          <span>{stamina}</span>
+        {/* Stamina & Forge Status Pill */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setServerOpen((v) => !v)}
+            title="Laptop Forge Server Connection"
+            className={`flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-full border transition ${
+              forgeConnected
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                : "bg-slate-800/70 border-white/10 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                forgeConnected ? "bg-emerald-400" : "bg-slate-500"
+              }`}
+            />
+            <span>{forgeConnected ? "Laptop Live" : "Local"}</span>
+          </button>
+
+          <div className="flex items-center gap-1 text-xs font-medium text-cyan-300 bg-[#131929] border border-cyan-500/20 px-2.5 py-1 rounded-full">
+            <Zap className="w-3.5 h-3.5 fill-cyan-400 text-cyan-400" />
+            <span>{stamina}</span>
+          </div>
         </div>
       </header>
+
+      {/* Expandable Forge Server Bar */}
+      {serverOpen && (
+        <div className="px-3.5 py-2.5 bg-[#121623] border-b border-white/10 space-y-2 shrink-0">
+          <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <span className="flex items-center gap-1.5 font-medium">
+              <Server className="w-3.5 h-3.5 text-cyan-400" />
+              Laptop Forge Server
+            </span>
+            <span className={forgeConnected ? "text-emerald-400" : "text-amber-400"}>
+              {forgeConnected ? "Connected" : "Offline (using local preview)"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={forgeUrl}
+              onChange={(e) => onForgeUrlChange(e.target.value)}
+              placeholder="http://192.168.29.133:7860"
+              className="flex-1 h-8 px-2.5 rounded-lg bg-[#0b0d14] border border-white/10 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500/50"
+            />
+            <button
+              type="button"
+              onClick={onRefreshForge}
+              disabled={forgeChecking}
+              className="h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-xs font-medium text-white flex items-center gap-1"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${forgeChecking ? "animate-spin" : ""}`}
+              />
+              <span>Connect</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Mode Sub-tabs */}
       <div className="flex items-center gap-5 px-4 border-b border-white/5 overflow-x-auto shrink-0 bg-[#0b0d14]">
@@ -282,8 +372,8 @@ export default function SettingsPanel({
                 </button>
 
                 {modelPickerOpen && (
-                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 space-y-1">
-                    {AVAILABLE_MODELS.map((m) => (
+                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 space-y-1 max-h-56 overflow-y-auto">
+                    {modelChoices.map((m) => (
                       <button
                         key={m.name}
                         type="button"
@@ -297,13 +387,15 @@ export default function SettingsPanel({
                             : "hover:bg-white/5"
                         }`}
                       >
-                        <div>
-                          <div className="text-xs font-semibold text-white">
+                        <div className="min-w-0 pr-2">
+                          <div className="text-xs font-semibold text-white truncate">
                             {m.name}
                           </div>
-                          <div className="text-[11px] text-slate-400">{m.desc}</div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {m.desc}
+                          </div>
                         </div>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-300 font-medium">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-300 font-medium shrink-0">
                           {m.tag}
                         </span>
                       </button>
@@ -331,28 +423,51 @@ export default function SettingsPanel({
                 </button>
 
                 {settings.loras.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2 px-1">
+                  <div className="space-y-1.5 mt-2 px-1">
                     {settings.loras.map((l) => (
-                      <span
+                      <div
                         key={l.id}
-                        className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-200"
+                        className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-200"
                       >
-                        {l.name}
-                        <button
-                          type="button"
-                          onClick={() => toggleLora(l.id, l.name)}
-                          className="hover:text-white"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
+                        <span className="truncate font-medium">{l.name}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <input
+                            type="range"
+                            min={0.1}
+                            max={1.5}
+                            step={0.05}
+                            value={l.weight}
+                            onChange={(e) =>
+                              onChange({
+                                ...settings,
+                                loras: settings.loras.map((item) =>
+                                  item.id === l.id
+                                    ? { ...item, weight: Number(e.target.value) }
+                                    : item
+                                ),
+                              })
+                            }
+                            className="w-16 accent-purple-400"
+                          />
+                          <span className="font-mono w-7 text-right">
+                            {l.weight.toFixed(2)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleLora(l.id, l.name)}
+                            className="hover:text-white"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
 
                 {loraPickerOpen && (
-                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 grid grid-cols-1 gap-1">
-                    {AVAILABLE_LORAS.map((lora) => {
+                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 grid grid-cols-1 gap-1 max-h-48 overflow-y-auto">
+                    {loraChoices.map((lora) => {
                       const active = settings.loras.some((l) => l.id === lora.id);
                       return (
                         <button
@@ -365,8 +480,8 @@ export default function SettingsPanel({
                               : "text-slate-300 hover:bg-white/5"
                           }`}
                         >
-                          <span>{lora.name}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-purple-400" />}
+                          <span className="truncate">{lora.name}</span>
+                          {active && <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
                         </button>
                       );
                     })}
