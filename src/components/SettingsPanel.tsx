@@ -30,6 +30,7 @@ import {
   RANDOM_PROMPTS,
   SAMPLERS,
   SIZE_PRESETS,
+  assetUrl,
 } from "@/lib/mock-data";
 import { ForgeLoraItem, ForgeModelItem } from "@/lib/forge-api";
 
@@ -84,6 +85,7 @@ export default function SettingsPanel({
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [loraPickerOpen, setLoraPickerOpen] = useState(false);
+  const [loraSearch, setLoraSearch] = useState("");
   const [serverOpen, setServerOpen] = useState(false);
   const [randomIdx, setRandomIdx] = useState(0);
 
@@ -98,10 +100,18 @@ export default function SettingsPanel({
 
   const loraChoices =
     forgeLoras.length > 0
-      ? forgeLoras.map((l) => ({
-          id: l.name,
-          name: l.alias || l.name,
-        }))
+      ? forgeLoras.map((l, idx) => {
+          const isNana =
+            l.path?.toLowerCase().includes("nana") ||
+            l.name.toLowerCase().includes("sdxl.vae");
+          return {
+            id: l.name,
+            name: isNana ? "Nana (sdxl.vae)" : l.alias || l.name,
+            previewUrl: isNana
+              ? assetUrl("/images/lora-nana.webp")
+              : assetUrl(`/images/model-${(idx % 6) + 1}.jpg`),
+          };
+        })
       : AVAILABLE_LORAS;
 
   const staminaCost = settings.freeCreation
@@ -464,29 +474,6 @@ export default function SettingsPanel({
                     ))}
                   </div>
                 )}
-
-                {loraPickerOpen && (
-                  <div className="mt-1.5 rounded-lg bg-[#1a1f30] border border-white/10 p-1.5 grid grid-cols-1 gap-1 max-h-48 overflow-y-auto">
-                    {loraChoices.map((lora) => {
-                      const active = settings.loras.some((l) => l.id === lora.id);
-                      return (
-                        <button
-                          key={lora.id}
-                          type="button"
-                          onClick={() => toggleLora(lora.id, lora.name)}
-                          className={`flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition ${
-                            active
-                              ? "bg-purple-600/25 text-purple-200"
-                              : "text-slate-300 hover:bg-white/5"
-                          }`}
-                        >
-                          <span className="truncate">{lora.name}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               {/* Refiner */}
@@ -801,6 +788,94 @@ export default function SettingsPanel({
           <span className="text-sm font-bold">{staminaCost}</span>
         </button>
       </footer>
+
+      {/* LoRA Visual Picker Pop-Up Modal */}
+      {loraPickerOpen && (
+        <div
+          onClick={() => setLoraPickerOpen(false)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[85vh] rounded-t-2xl sm:rounded-2xl bg-[#131724] border border-white/10 shadow-2xl flex flex-col overflow-hidden"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+              <div>
+                <h3 className="text-sm font-bold text-white">Select LoRA</h3>
+                <p className="text-[11px] text-slate-400">
+                  Tap cards to stack multiple LoRAs ({settings.loras.length} active)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLoraPickerOpen(false)}
+                className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white"
+              >
+                Done
+              </button>
+            </div>
+
+            {/* Search Input */}
+            <div className="px-4 py-2.5 border-b border-white/5">
+              <input
+                type="text"
+                value={loraSearch}
+                onChange={(e) => setLoraSearch(e.target.value)}
+                placeholder="Search LoRAs..."
+                className="w-full h-9 px-3 rounded-lg bg-[#1b2032] border border-white/10 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-purple-500/60"
+              />
+            </div>
+
+            {/* Clickable Image Grid */}
+            <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {loraChoices
+                .filter((l) =>
+                  l.name.toLowerCase().includes(loraSearch.trim().toLowerCase())
+                )
+                .map((lora) => {
+                  const active = settings.loras.some((l) => l.id === lora.id);
+                  return (
+                    <button
+                      key={lora.id}
+                      type="button"
+                      onClick={() => toggleLora(lora.id, lora.name)}
+                      className={`group relative aspect-[3/4] rounded-xl overflow-hidden text-left border-2 transition cursor-pointer ${
+                        active
+                          ? "border-purple-500 shadow-lg shadow-purple-500/30"
+                          : "border-white/10 hover:border-purple-400/50"
+                      }`}
+                    >
+                      <img
+                        src={lora.previewUrl}
+                        alt={lora.name}
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+
+                      {/* Active Checkmark */}
+                      <div
+                        className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition ${
+                          active
+                            ? "bg-purple-500 text-white"
+                            : "bg-black/50 border border-white/25 text-transparent"
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </div>
+
+                      <div className="absolute inset-x-0 bottom-0 p-2.5">
+                        <div className="text-xs font-semibold text-white line-clamp-2 leading-snug">
+                          {lora.name}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

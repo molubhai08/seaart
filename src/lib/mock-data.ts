@@ -46,11 +46,12 @@ export const AVAILABLE_MODELS: {
   },
 ];
 
-export const AVAILABLE_LORAS: { id: string; name: string }[] = [
-  { id: "flat-color", name: "Flat Color Aesthetic" },
-  { id: "detail-tweaker", name: "Detail Tweaker XL" },
-  { id: "cinematic-glow", name: "Cinematic Rim Light" },
-  { id: "lineart-pro", name: "Crisp Anime Lineart" },
+export const AVAILABLE_LORAS: { id: string; name: string; previewUrl: string }[] = [
+  { id: "sdxl.vae", name: "Nana Style (SDXL)", previewUrl: assetUrl("/images/lora-nana.webp") },
+  { id: "flat-color", name: "Flat Color Aesthetic", previewUrl: assetUrl("/images/post-1.jpg") },
+  { id: "detail-tweaker", name: "Detail Tweaker XL", previewUrl: assetUrl("/images/post-3.jpg") },
+  { id: "cinematic-glow", name: "Cinematic Rim Light", previewUrl: assetUrl("/images/post-2.jpg") },
+  { id: "lineart-pro", name: "Crisp Anime Lineart", previewUrl: assetUrl("/images/post-6.jpg") },
 ];
 
 export const SAMPLERS: string[] = [
