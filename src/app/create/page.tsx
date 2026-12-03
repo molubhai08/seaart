@@ -4,11 +4,17 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import { useRouter, useSearchParams } from "next/navigation";
 import SettingsPanel from "@/components/SettingsPanel";
 import PrivateChannelFeed from "@/components/PrivateChannelFeed";
-import { GenerationEntry, GenerationSettings } from "@/lib/legacy-types";
+import {
+  GenerationEntry,
+  GenerationSettings,
+  ImageSizePreset,
+  LoraItem,
+} from "@/lib/legacy-types";
 import {
   AVAILABLE_MODELS,
   DEFAULT_SETTINGS,
   INITIAL_HISTORY,
+  SIZE_PRESETS,
   pickGeneratedImageUrl,
 } from "@/lib/mock-data";
 import {
@@ -323,6 +329,10 @@ function LegacyStudioInner() {
       steps: snapshot.steps,
       cfgScale: snapshot.cfgScale,
       sampler: snapshot.sampler,
+      loras: snapshot.loras,
+      refiner: snapshot.refiner,
+      mode: snapshot.mode,
+      tab: snapshot.tab,
       status: "generating",
       images: [],
     };
@@ -345,17 +355,51 @@ function LegacyStudioInner() {
   };
 
   const handleReuseEntry = (entry: GenerationEntry) => {
+    const loraRegex = /<lora:([^:>]+):([\d.]+)>/g;
+    const parsedLoras: LoraItem[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = loraRegex.exec(entry.prompt)) !== null) {
+      const id = match[1].trim();
+      const weight = Number(match[2]) || 0.8;
+      const found = forgeLoras.find((l) => l.name === id);
+      parsedLoras.push({ id, name: found?.alias || id, weight });
+    }
+    const cleanPrompt = entry.prompt.replace(loraRegex, "").replace(/\s{2,}/g, " ").trim();
+
+    const matchedPreset = (
+      Object.entries(SIZE_PRESETS).find(
+        ([, dims]) => dims.width === entry.width && dims.height === entry.height
+      )?.[0] as ImageSizePreset | undefined
+    ) ?? "Customization";
+
+    const matchedModel =
+      forgeModels.find(
+        (m) =>
+          m.title === entry.modelName ||
+          m.model_name === entry.modelName ||
+          m.title.startsWith(entry.modelName)
+      )?.title ?? entry.modelName;
+
     setSettings((prev) => ({
       ...prev,
-      prompt: entry.prompt,
+      mode: entry.mode ?? prev.mode,
+      tab: entry.tab ?? prev.tab,
+      prompt: cleanPrompt || entry.prompt,
       negativePrompt: entry.negativePrompt ?? prev.negativePrompt,
-      model: entry.modelName,
+      model: matchedModel,
+      loras:
+        entry.loras && entry.loras.length > 0
+          ? entry.loras.map((l) => ({ ...l }))
+          : parsedLoras,
+      refiner: entry.refiner ?? prev.refiner,
+      quantity: Math.max(1, entry.images.length || 1),
+      sizePreset: matchedPreset,
       width: entry.width,
       height: entry.height,
       steps: entry.steps,
       cfgScale: entry.cfgScale,
       sampler: entry.sampler,
-      sizePreset: "Customization",
+      seed: entry.images[0]?.seed ? String(entry.images[0].seed) : "-1",
     }));
     setMobileView("settings");
   };

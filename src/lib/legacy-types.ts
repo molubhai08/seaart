@@ -57,6 +57,10 @@ export interface GenerationEntry {
   steps: number;
   cfgScale: number;
   sampler: string;
+  loras?: LoraItem[];
+  refiner?: boolean;
+  mode?: GenerationMode;
+  tab?: StudioTab;
   status: "generating" | "completed";
   images: GeneratedImage[];
 }
