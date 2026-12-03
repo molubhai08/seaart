@@ -12,6 +12,8 @@ export interface ForgeLoraItem {
   name: string;
   alias?: string;
   path?: string;
+  filename?: string;
+  previewUrl?: string;
 }
 
 export interface ForgeStatusResult {
@@ -48,12 +50,16 @@ export async function fetchForgeStatus(
   const timer = setTimeout(() => controller.abort(), 4000);
 
   try {
-    const [optionsRes, modelsRes, lorasRes] = await Promise.all([
+    const outputsBase = getOutputsServerUrl(cleanUrl);
+    const [optionsRes, modelsRes, lorasRes, diskLorasRes] = await Promise.all([
       fetch(`${cleanUrl}/sdapi/v1/options`, { signal: controller.signal }),
       fetch(`${cleanUrl}/sdapi/v1/sd-models`, { signal: controller.signal }).catch(
         () => null
       ),
       fetch(`${cleanUrl}/sdapi/v1/loras`, { signal: controller.signal }).catch(
+        () => null
+      ),
+      fetch(`${outputsBase}/loras`, { signal: controller.signal }).catch(
         () => null
       ),
     ]);
@@ -78,9 +84,28 @@ export async function fetchForgeStatus(
       ];
     }
 
-    const rawLoras: ForgeLoraItem[] =
-      lorasRes && lorasRes.ok ? await lorasRes.json() : [];
-    const loras = rawLoras.filter((l) => Boolean(l && l.name));
+    let loras: ForgeLoraItem[] = [];
+    if (diskLorasRes && diskLorasRes.ok) {
+      const diskData = (await diskLorasRes.json()) as {
+        items?: {
+          id: string;
+          name: string;
+          filename: string;
+          previewRel: string | null;
+        }[];
+      };
+      loras = (diskData.items ?? []).map((item) => ({
+        name: item.id,
+        alias: item.name,
+        filename: item.filename,
+        previewUrl: item.previewRel
+          ? `${outputsBase}/lora-files/${encodeURI(item.previewRel)}`
+          : undefined,
+      }));
+    } else if (lorasRes && lorasRes.ok) {
+      const rawLoras: ForgeLoraItem[] = await lorasRes.json();
+      loras = rawLoras.filter((l) => Boolean(l && l.name));
+    }
 
     return {
       connected: true,

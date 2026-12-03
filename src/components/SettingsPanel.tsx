@@ -101,18 +101,15 @@ export default function SettingsPanel({
   const loraChoices =
     forgeLoras.length > 0
       ? forgeLoras.map((l, idx) => {
-          const isNana =
-            l.path?.toLowerCase().includes("nana") ||
-            l.name.toLowerCase().includes("sdxl.vae");
           return {
             id: l.name,
-            name: isNana ? "Nana (sdxl.vae)" : l.alias || l.name,
-            previewUrl: isNana
-              ? assetUrl("/images/lora-nana.webp")
-              : assetUrl(`/images/model-${(idx % 6) + 1}.jpg`),
+            name: l.alias || l.name,
+            filename: l.filename || l.name,
+            previewUrl:
+              l.previewUrl || assetUrl(`/images/model-${(idx % 6) + 1}.jpg`),
           };
         })
-      : AVAILABLE_LORAS;
+      : AVAILABLE_LORAS.map((l) => ({ ...l, filename: l.id }));
 
   const staminaCost = settings.freeCreation
     ? 0
@@ -830,9 +827,15 @@ export default function SettingsPanel({
             {/* Clickable Image Grid */}
             <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
               {loraChoices
-                .filter((l) =>
-                  l.name.toLowerCase().includes(loraSearch.trim().toLowerCase())
-                )
+                .filter((l) => {
+                  const q = loraSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    l.name.toLowerCase().includes(q) ||
+                    l.id.toLowerCase().includes(q) ||
+                    l.filename.toLowerCase().includes(q)
+                  );
+                })
                 .map((lora) => {
                   const active = settings.loras.some((l) => l.id === lora.id);
                   return (
