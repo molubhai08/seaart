@@ -16,6 +16,7 @@ import {
   ForgeLoraItem,
   ForgeModelItem,
   fetchForgeStatus,
+  fetchSavedLaptopOutputs,
   generateWithForge,
   getStoredForgeUrl,
   setStoredForgeUrl,
@@ -64,11 +65,26 @@ function LegacyStudioInner() {
 
   const checkForge = useCallback(async (urlToCheck: string) => {
     setForgeChecking(true);
-    const res = await fetchForgeStatus(urlToCheck);
+    const [res, savedItems] = await Promise.all([
+      fetchForgeStatus(urlToCheck),
+      fetchSavedLaptopOutputs(urlToCheck),
+    ]);
     setForgeConnected(res.connected);
     setForgeModels(res.models);
     setForgeLoras(res.loras);
     setForgeChecking(false);
+
+    if (savedItems.length > 0) {
+      setHistory((prev) => {
+        const existingIds = new Set(prev.map((e) => e.id));
+        const newDiskItems = savedItems.filter((s) => !existingIds.has(s.id));
+        if (newDiskItems.length === 0) return prev;
+        return [...prev, ...newDiskItems].sort((a, b) =>
+          a.createdAt.localeCompare(b.createdAt)
+        );
+      });
+    }
+
     if (res.connected && res.models.length > 0) {
       setSettings((prev) => {
         const match = res.models.find((m) =>

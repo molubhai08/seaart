@@ -1,4 +1,4 @@
-import { GenerationSettings } from "./legacy-types";
+import { GenerationEntry, GenerationSettings } from "./legacy-types";
 
 export const DEFAULT_FORGE_URL = "http://192.168.29.133:7860";
 const STORAGE_KEY_FORGE_URL = "seaart_forge_url_v1";
@@ -172,4 +172,78 @@ export async function generateWithForge(
     ),
     seeds: rawImages.map((_, idx) => baseSeed + idx),
   };
+}
+
+export function getOutputsServerUrl(forgeUrl: string): string {
+  try {
+    const u = new URL(forgeUrl);
+    u.port = "7861";
+    return u.origin;
+  } catch {
+    return "http://192.168.29.133:7861";
+  }
+}
+
+export async function fetchSavedLaptopOutputs(
+  forgeUrl: string
+): Promise<GenerationEntry[]> {
+  const outputsBase = getOutputsServerUrl(forgeUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+
+  try {
+    const res = await fetch(`${outputsBase}/outputs`, {
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      items?: {
+        id: string;
+        filename: string;
+        createdAt: string;
+        dateLabel: string;
+        timestampLabel: string;
+        width: number;
+        height: number;
+        prompt: string;
+        negativePrompt: string;
+        steps: number;
+        sampler: string;
+        cfgScale: number;
+        seed: number;
+        modelName: string;
+      }[];
+    };
+
+    return (data.items ?? []).map((item) => ({
+      id: item.id,
+      createdAt: item.createdAt,
+      dateLabel: item.dateLabel,
+      timestampLabel: item.timestampLabel,
+      modeTag: "Txt2Img",
+      modelTag: "Saved",
+      modelName: item.modelName || "NL_Illustrious.safetensors",
+      prompt: item.prompt || "(Saved on laptop)",
+      negativePrompt: item.negativePrompt,
+      width: item.width,
+      height: item.height,
+      steps: item.steps,
+      cfgScale: item.cfgScale,
+      sampler: item.sampler,
+      status: "completed",
+      images: [
+        {
+          id: `${item.id}-img`,
+          url: `${outputsBase}/files/${encodeURI(item.filename)}`,
+          width: item.width,
+          height: item.height,
+          seed: item.seed,
+        },
+      ],
+    }));
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
