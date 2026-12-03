@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
+const isProd = process.env.NODE_ENV === "production";
+
 const nextConfig: NextConfig = {
   output: "export",
-  basePath: "/seaart",
+  basePath: isProd ? "/seaart" : "",
+  env: {
+    NEXT_PUBLIC_BASE_PATH: isProd ? "/seaart" : "",
+  },
   images: {
     unoptimized: true,
   },
