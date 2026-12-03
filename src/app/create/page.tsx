@@ -141,6 +141,47 @@ function LegacyStudioInner() {
     }
   }, [stamina]);
 
+  // Live poll :7861/outputs every 4s while any item is generating so mobile never gets stuck
+  useEffect(() => {
+    const hasPending = history.some((h) => h.status === "generating");
+    if (!hasPending || !forgeConnected) return;
+
+    const timer = setInterval(async () => {
+      const saved = await fetchSavedLaptopOutputs(forgeUrl);
+      if (saved.length === 0) return;
+
+      setHistory((prev) => {
+        let changed = false;
+        const usedUrls = new Set(
+          prev.flatMap((p) => p.images.map((img) => img.url))
+        );
+        const next = prev.map((entry) => {
+          if (entry.status !== "generating") return entry;
+          const entryTime = new Date(entry.createdAt).getTime() - 5000;
+          const match = saved.find(
+            (s) =>
+              new Date(s.createdAt).getTime() >= entryTime &&
+              !usedUrls.has(s.images[0]?.url ?? "") &&
+              s.prompt
+                .toLowerCase()
+                .includes(entry.prompt.slice(0, 32).toLowerCase())
+          );
+          if (!match) return entry;
+          changed = true;
+          if (match.images[0]?.url) usedUrls.add(match.images[0].url);
+          return {
+            ...entry,
+            status: "completed" as const,
+            images: match.images,
+          };
+        });
+        return changed ? next : prev;
+      });
+    }, 4000);
+
+    return () => clearInterval(timer);
+  }, [history, forgeConnected, forgeUrl]);
+
   const scrollFeedToBottom = () => {
     requestAnimationFrame(() => {
       if (feedRef.current) {
@@ -183,7 +224,22 @@ function LegacyStudioInner() {
             seed: result.seeds[idx] ?? 0,
           }));
         } catch (err) {
-          console.error(err);
+          console.error("Forge txt2img connection interrupted, waiting for disk output:", err);
+          // Mobile browsers often drop long >60s HTTP requests; poll :7861/outputs until Forge finishes saving
+          const startedAt = Date.now() - 10000;
+          for (let attempt = 0; attempt < 45; attempt++) {
+            await new Promise((r) => setTimeout(r, 4000));
+            const saved = await fetchSavedLaptopOutputs(url);
+            const match = saved.find(
+              (s) =>
+                new Date(s.createdAt).getTime() >= startedAt &&
+                s.prompt.toLowerCase().includes(snapshot.prompt.slice(0, 32).toLowerCase())
+            );
+            if (match) {
+              completedImages = match.images;
+              break;
+            }
+          }
         }
       }
 
