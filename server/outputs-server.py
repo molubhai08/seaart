@@ -10,6 +10,7 @@ from PIL import Image
 
 OUTPUTS_DIR = Path(os.environ.get("OUTPUTS_DIR", r"D:\seaart\outputs")) / "txt2img"
 LORA_DIR = Path(os.environ.get("LORA_DIR", r"D:\seaart\lora"))
+PROMPTS_FILE = LORA_DIR / "character-prompts.json"
 PORT = int(os.environ.get("OUTPUTS_PORT", "7861"))
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 WEIGHT_EXTS = {".safetensors", ".pt", ".ckpt"}
@@ -166,7 +167,7 @@ def list_loras() -> list[dict]:
 class OutputsHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "*")
 
     def do_OPTIONS(self):
@@ -174,7 +175,66 @@ class OutputsHandler(BaseHTTPRequestHandler):
         self._send_cors_headers()
         self.end_headers()
 
+    def do_POST(self):
+        if self.path == "/character-prompts" or self.path == "/character-prompts/":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            try:
+                payload = json.loads(raw)
+                lora_id = str(payload.get("id", "")).strip()
+                prompt_text = str(payload.get("prompt", "")).strip()
+            except Exception:
+                self.send_error(400, "Invalid JSON")
+                return
+
+            if not lora_id:
+                self.send_error(400, "Missing id")
+                return
+
+            existing = {}
+            if PROMPTS_FILE.is_file():
+                try:
+                    existing = json.loads(PROMPTS_FILE.read_text(encoding="utf-8"))
+                except Exception:
+                    existing = {}
+
+            if prompt_text:
+                existing[lora_id] = prompt_text
+            else:
+                existing.pop(lora_id, None)
+
+            LORA_DIR.mkdir(parents=True, exist_ok=True)
+            PROMPTS_FILE.write_text(
+                json.dumps(existing, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            body = json.dumps({"prompts": existing}).encode("utf-8")
+            self.send_response(200)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        self.send_error(404, "Not found")
+
     def do_GET(self):
+        if self.path == "/character-prompts" or self.path == "/character-prompts/":
+            prompts = {}
+            if PROMPTS_FILE.is_file():
+                try:
+                    prompts = json.loads(PROMPTS_FILE.read_text(encoding="utf-8"))
+                except Exception:
+                    prompts = {}
+            body = json.dumps({"prompts": prompts}).encode("utf-8")
+            self.send_response(200)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/outputs" or self.path == "/outputs/":
             body = json.dumps({"items": list_saved_outputs()}).encode("utf-8")
             self.send_response(200)

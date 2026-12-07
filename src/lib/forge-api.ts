@@ -272,3 +272,43 @@ export async function fetchSavedLaptopOutputs(
     clearTimeout(timer);
   }
 }
+
+export async function fetchCharacterPrompts(
+  forgeUrl: string
+): Promise<Record<string, string>> {
+  const outputsBase = getOutputsServerUrl(forgeUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(`${outputsBase}/character-prompts`, {
+      signal: controller.signal,
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as { prompts?: Record<string, string> };
+    return data.prompts ?? {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function saveCharacterPrompt(
+  forgeUrl: string,
+  id: string,
+  prompt: string
+): Promise<Record<string, string> | null> {
+  const outputsBase = getOutputsServerUrl(forgeUrl);
+  try {
+    const res = await fetch(`${outputsBase}/character-prompts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, prompt }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { prompts?: Record<string, string> };
+    return data.prompts ?? null;
+  } catch {
+    return null;
+  }
+}
