@@ -293,6 +293,9 @@ export default function SeaArtHomePage() {
             <a href="#explore" className="hover:text-white transition">
               Community
             </a>
+            <Link href="/models" className="hover:text-white transition">
+              Models
+            </Link>
             <Link href="/create" className="hover:text-white transition">
               Legacy Mode
             </Link>
@@ -503,9 +506,14 @@ export default function SeaArtHomePage() {
               <span>{laptopConnected ? "Laptop Live" : "Offline"}</span>
             </span>
           </div>
-          <span className="text-xs text-slate-400">
-            Click any character image to view or add its prompt
-          </span>
+          <Link
+            href="/models"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#181920] hover:bg-[#222430] border border-white/10 text-xs font-medium text-violet-300 hover:text-white transition"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Search All Models</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {/* Checkpoints Strip */}
@@ -854,13 +862,13 @@ export default function SeaArtHomePage() {
           <Home className="w-5 h-5" />
           <span>Home</span>
         </Link>
-        <a
-          href="#explore"
+        <Link
+          href="/models"
           className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-white text-[10px] font-medium"
         >
-          <Compass className="w-5 h-5" />
-          <span>Explore</span>
-        </a>
+          <Search className="w-5 h-5" />
+          <span>Models</span>
+        </Link>
         <Link
           href="/create"
           className="-mt-4 w-12 h-12 rounded-full bg-gradient-to-r from-[#8b5cf6] to-[#06b6d4] flex items-center justify-center text-white shadow-lg shadow-violet-600/40"
@@ -915,6 +923,13 @@ export default function SeaArtHomePage() {
                   className="block px-3 py-2.5 rounded-xl bg-white/5 text-white font-medium"
                 >
                   Home & Explore
+                </Link>
+                <Link
+                  href="/models"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2.5 rounded-xl hover:bg-white/5 text-violet-300 font-medium"
+                >
+                  Models & Search
                 </Link>
                 <Link
                   href="/create"
