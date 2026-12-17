@@ -214,7 +214,7 @@ export async function fetchSavedLaptopOutputs(
 ): Promise<GenerationEntry[]> {
   const outputsBase = getOutputsServerUrl(forgeUrl);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), 10000);
 
   try {
     const res = await fetch(`${outputsBase}/outputs`, {
@@ -260,6 +260,7 @@ export async function fetchSavedLaptopOutputs(
         {
           id: `${item.id}-img`,
           url: `${outputsBase}/files/${encodeURI(item.filename)}`,
+          thumbUrl: `${outputsBase}/thumb/${encodeURI(item.filename)}`,
           width: item.width,
           height: item.height,
           seed: item.seed,

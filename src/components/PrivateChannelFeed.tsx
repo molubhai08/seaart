@@ -301,8 +301,10 @@ export default function PrivateChannelFeed({
                             className="group relative rounded-xl overflow-hidden bg-[#161b29] border border-white/10"
                           >
                             <img
-                              src={img.url}
+                              src={img.thumbUrl || img.url}
                               alt={entry.prompt}
+                              loading="lazy"
+                              decoding="async"
                               onClick={() => setLightboxImg(img)}
                               className="w-full h-full object-cover block cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
                             />

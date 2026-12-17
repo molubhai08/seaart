@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import re
@@ -14,6 +15,9 @@ PROMPTS_FILE = LORA_DIR / "character-prompts.json"
 PORT = int(os.environ.get("OUTPUTS_PORT", "7861"))
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 WEIGHT_EXTS = {".safetensors", ".pt", ".ckpt"}
+
+OUTPUT_META_CACHE: dict[str, tuple[float, dict]] = {}
+THUMB_CACHE: dict[str, tuple[float, bytes]] = {}
 
 
 def parse_a1111_parameters(raw: str) -> dict:
@@ -85,7 +89,13 @@ def list_saved_outputs() -> list[dict]:
     for p in files[-100:]:
         rel = p.relative_to(OUTPUTS_DIR).as_posix()
         stat = p.stat()
-        dt = datetime.fromtimestamp(stat.st_mtime)
+        mtime = stat.st_mtime
+        cached = OUTPUT_META_CACHE.get(rel)
+        if cached and cached[0] == mtime:
+            items.append(cached[1])
+            continue
+
+        dt = datetime.fromtimestamp(mtime)
         width, height = 736, 1304
         meta = {
             "prompt": "",
@@ -105,18 +115,18 @@ def list_saved_outputs() -> list[dict]:
         except Exception:
             pass
 
-        items.append(
-            {
-                "id": f"disk-{rel}",
-                "filename": rel,
-                "createdAt": dt.isoformat(),
-                "dateLabel": dt.strftime("%Y-%m-%d"),
-                "timestampLabel": dt.strftime("%Y/%m/%d %H:%M:%S"),
-                "width": width,
-                "height": height,
-                **meta,
-            }
-        )
+        entry = {
+            "id": f"disk-{rel}",
+            "filename": rel,
+            "createdAt": dt.isoformat(),
+            "dateLabel": dt.strftime("%Y-%m-%d"),
+            "timestampLabel": dt.strftime("%Y/%m/%d %H:%M:%S"),
+            "width": width,
+            "height": height,
+            **meta,
+        }
+        OUTPUT_META_CACHE[rel] = (mtime, entry)
+        items.append(entry)
     return items
 
 
@@ -278,6 +288,41 @@ class OutputsHandler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
 
+        if self.path.startswith("/thumb/"):
+            rel = unquote(self.path[len("/thumb/") :]).lstrip("/")
+            target = (OUTPUTS_DIR / rel).resolve()
+            if not str(target).startswith(str(OUTPUTS_DIR.resolve())) or not target.is_file():
+                self.send_error(404, "File not found")
+                return
+
+            mtime = target.stat().st_mtime
+            cached = THUMB_CACHE.get(rel)
+            if cached and cached[0] == mtime:
+                data = cached[1]
+            else:
+                try:
+                    with Image.open(target) as im:
+                        im.thumbnail((540, 960))
+                        if im.mode not in ("RGB", "RGBA"):
+                            im = im.convert("RGB")
+                        buf = io.BytesIO()
+                        im.save(buf, format="WEBP", quality=82, method=4)
+                        data = buf.getvalue()
+                    if len(THUMB_CACHE) > 200:
+                        THUMB_CACHE.clear()
+                    THUMB_CACHE[rel] = (mtime, data)
+                except Exception:
+                    data = target.read_bytes()
+
+            self.send_response(200)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if self.path.startswith("/files/"):
             rel = unquote(self.path[len("/files/") :]).lstrip("/")
             target = (OUTPUTS_DIR / rel).resolve()
@@ -297,6 +342,7 @@ class OutputsHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self._send_cors_headers()
             self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "public, max-age=86400")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

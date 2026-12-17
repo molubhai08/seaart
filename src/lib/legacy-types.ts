@@ -39,6 +39,7 @@ export interface GenerationSettings {
 export interface GeneratedImage {
   id: string;
   url: string;
+  thumbUrl?: string;
   width: number;
   height: number;
   seed: number;

@@ -84,10 +84,19 @@ function LegacyStudioInner() {
 
     if (savedItems.length > 0) {
       setHistory((prev) => {
-        const existingIds = new Set(prev.map((e) => e.id));
+        const queuedIds = new Set(queueRef.current.map((q) => q.id));
+        const nowMs = Date.now();
+        // Clean up stale "generating" entries from previous sessions that are not in the active queue
+        const cleaned = prev.filter((e) => {
+          if (e.status !== "generating") return true;
+          if (queuedIds.has(e.id)) return true;
+          return nowMs - new Date(e.createdAt).getTime() < 180000;
+        });
+
+        const existingIds = new Set(cleaned.map((e) => e.id));
         const newDiskItems = savedItems.filter((s) => !existingIds.has(s.id));
-        if (newDiskItems.length === 0) return prev;
-        return [...prev, ...newDiskItems].sort((a, b) =>
+        if (newDiskItems.length === 0 && cleaned.length === prev.length) return prev;
+        return [...cleaned, ...newDiskItems].sort((a, b) =>
           a.createdAt.localeCompare(b.createdAt)
         );
       });
@@ -118,7 +127,15 @@ function LegacyStudioInner() {
       if (savedHistory) {
         const parsed = JSON.parse(savedHistory);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setHistory(parsed);
+          const nowMs = Date.now();
+          const sanitized = parsed.filter(
+            (e: GenerationEntry) =>
+              e.status !== "generating" ||
+              nowMs - new Date(e.createdAt).getTime() < 180000
+          );
+          if (sanitized.length > 0) {
+            setHistory(sanitized);
+          }
         }
       }
       const savedStamina = localStorage.getItem(STORAGE_KEY_STAMINA);
@@ -133,7 +150,21 @@ function LegacyStudioInner() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+      // Avoid storing huge base64 PNGs in localStorage (5MB limit); keep latest 50 URL-backed entries
+      const compact = history
+        .slice(-50)
+        .filter((e) => e.status === "completed")
+        .map((e) => ({
+          ...e,
+          images: e.images.map((img) => ({
+            ...img,
+            url: img.url.startsWith("data:image/png;base64,")
+              ? img.thumbUrl || ""
+              : img.url,
+          })),
+        }))
+        .filter((e) => e.images.every((img) => Boolean(img.url)));
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(compact));
     } catch {
       // ignore
     }
